@@ -10,7 +10,7 @@ import (
 
 // Catalog is the applier's view of the relay catalogue: the validated
 // snapshot and its refresh. The native providers use the snapshot of
-// internal/providers (NativeCatalog); the gluetun backend reads gluetun's own
+// internal/providers (NativeCatalogFiles); the gluetun backend reads gluetun's own
 // list instead.
 type Catalog interface {
 	// Usable: there are relays and the snapshot is recent.

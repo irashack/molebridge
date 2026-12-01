@@ -125,13 +125,9 @@ jobs:
         # The runner is a VM: root network namespaces are disposable here.
         # Only packages with `drill`-tagged tests build anything extra.
         run: |
-          if [ -d internal ]; then
-            sudo apt-get install -y --no-install-recommends nftables iproute2 >/dev/null
-            sudo --preserve-env=PATH,GOROOT,GOFLAGS,GOTOOLCHAIN env "GOCACHE=$(go env GOCACHE)" "GOMODCACHE=$(go env GOMODCACHE)" \
-              go test -count=1 -tags drill ./internal/...
-          else
-            echo "No internal/ packages yet."
-          fi
+          sudo apt-get install -y --no-install-recommends nftables iproute2 >/dev/null
+          sudo --preserve-env=PATH,GOROOT,GOFLAGS,GOTOOLCHAIN env "GOCACHE=$(go env GOCACHE)" "GOMODCACHE=$(go env GOMODCACHE)" \
+            go test -count=1 -tags drill ./internal/...
       - name: Reproducible binary
         # Two builds from separate trees, linux/amd64 and linux/arm64, equal
         # SHA-256, with a version stamped as the release build stamps it. The

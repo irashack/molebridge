@@ -2244,7 +2244,10 @@ Per stack: a Mullvad or PIA exit with its own panel, 6 to 8 % and 93 to
 14.0 MB, the applier 145.4 MB (124 MB of it the `python:3.14.7-slim` base,
 shared with the panel), NetBird 0.80.0 102.3 MB, gluetun v3.41.3 67.9 MB.
 
-## Not yet tested (as of 0.7.0)
+## Not tested at 0.7.0
+
+The `tools/` scripts this list names were the Python suite, ported to Go
+tests in 0.8.0; later sections record which of these gaps have since run.
 
 - The NetBird gate's other refusals (forced userspace modes, Rosenpass,
   foreground mode, other profiles and config paths) on a running peer. Unit
