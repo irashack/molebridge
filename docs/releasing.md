@@ -31,7 +31,7 @@ use your own values where the examples have placeholders in angle brackets.
    release before this one (`upgrade-from-0.9.4` for 0.10.0). Change the same
    drill in `tools/test-make-acceptance-predicate.sh`, whose coverage must
    satisfy the policy.
-3. CI's five jobs passed on the commit you'll tag, and that commit is on
+3. Every CI job passed on the commit you'll tag, and that commit is on
    `main`. The candidate job refuses a tag whose commit isn't on `main`
    (`the tagged commit is not on main`).
 

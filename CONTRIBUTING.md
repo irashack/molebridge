@@ -90,9 +90,9 @@ Python counterpart. Tests reuse `tools/fixtures/` and `panel/fixtures/` by relat
 
 ## Checks
 
-`main` takes a commit only after CI's five jobs (Checks, Go, Race detector,
-Image and Release tooling) passed on it, so push a branch first and move `main`
-to the commit CI tested. Locally:
+`main` takes a commit only after CI's seven jobs (Checks, Go, Race detector,
+System rig, Upgrade drill, Image and Release tooling) passed on it, so push a
+branch first and move `main` to the commit CI tested. Locally:
 
 ```sh
 gofmt -l $(git ls-files '*.go' ':(exclude)vendor')    # prints nothing

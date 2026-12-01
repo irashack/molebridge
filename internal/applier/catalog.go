@@ -17,14 +17,9 @@ type nativeCatalog struct {
 	exitIPs map[string][]string
 }
 
-// NativeCatalog reads the snapshot in directory for a native provider. now is
-// the wall clock; time.Now when nil.
-func NativeCatalog(directory, provider string, portForwardOnly bool, now func() time.Time) Catalog {
-	return &nativeCatalog{inner: providers.NewRelayCatalog(directory, provider, portForwardOnly, now)}
-}
-
-// NativeCatalogFiles is NativeCatalog with the snapshot and its error record
-// at the paths given (a multi-provider exit's per-provider files).
+// NativeCatalogFiles reads a native provider's snapshot and its error record
+// at the paths given (one exit's files, or a multi-provider exit's
+// per-provider ones). now is the wall clock; time.Now when nil.
 func NativeCatalogFiles(path, errorPath, provider string, portForwardOnly bool, now func() time.Time) Catalog {
 	return &nativeCatalog{inner: providers.NewRelayCatalogFiles(path, errorPath, provider, portForwardOnly, now)}
 }
