@@ -57,6 +57,10 @@ native provider ([setup](setup.md#molebridge-init)). Every service runs the
 | `port-sync` | Optional, PIA only, under the `port-sync` profile: keeps qBittorrent's listening port on PIA's forwarded port ([port forwarding](#port-forwarding)) |
 | `switchyard` | The panel, optional ([Switchyard](switchyard.md#a-native-sidecars-tab)) |
 
+To run this sidecar beside other exits in your own Compose project, for
+example with a proxy-only Mullvad exit, see
+[several exits in one project](several-exits.md).
+
 ## Prerequisites
 
 Besides the [host requirements](prerequisites.md) (kernel WireGuard and

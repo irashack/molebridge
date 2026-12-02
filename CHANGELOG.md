@@ -15,6 +15,12 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
   has one more specific than its default
   ([the exchange](docs/exchange.md#status)).
 
+- Docs: [several exits in one Compose project](docs/several-exits.md), with
+  an example of one native sidecar for your applications plus a proxy-only
+  exit, each extending the shipped service; `tools/check-compose.sh` holds
+  the example to the shipped services. Experimental: not run on a real
+  host.
+
 ## 0.14.6 — unreleased
 
 Upgrade from 0.14.5 by moving to the new image;

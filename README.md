@@ -142,6 +142,7 @@ exit. Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 - [NetBird exit](docs/netbird-exit.md): the exit node for devices on your NetBird network.
 - [gluetun as a NetBird exit](docs/gluetun-netbird-exit.md): the same with gluetun holding the tunnel.
 - [Native sidecar](docs/native-sidecar.md): Molebridge's own tunnel, routing contract and firewall for containers.
+- [Several exits in one project](docs/several-exits.md): a native sidecar and proxy-only exits beside your own services.
 - [gluetun sidecar](docs/gluetun-sidecar.md): Switchyard for an ordinary gluetun that your containers share.
 - [Proxy](docs/proxy.md): SOCKS5 and HTTP `CONNECT` for programs that opt in.
 - [Providers](docs/providers.md) and [other providers](docs/other-providers.md): how the providers differ, and why others aren't offered.

@@ -456,3 +456,5 @@ or live), Docker Engine, rootless Podman (`PANEL_USER=0:0` with `PANEL_ALLOW_ROO
   network reach it, and only when `PROXY_LISTEN` is the exit's NetBird
   address.
 - **One provider.** Not on a gluetun exit and not on a multi-provider exit.
+  For several providers, run one exit and proxy per provider
+  ([several exits in one project](several-exits.md)).
