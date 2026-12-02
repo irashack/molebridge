@@ -3,8 +3,8 @@
 # commit. A pull request here is a prompt, not a release: rebuild, run
 # docs/verification.md, then merge (CONTRIBUTING.md). The NetBird client pin in
 # the root Dockerfile is a release URL and checksums, not an image, so
-# Dependabot cannot bump it; it is updated by hand with the checksums file of
-# the release (see the comment above NETBIRD_VERSION in the Dockerfile).
+# Dependabot cannot bump it; .github/workflows/netbird-bump.yml proposes each
+# new stable NetBird release instead (tools/bump-netbird.sh).
 #
 # Go module pull requests change vendor/, so THIRD_PARTY.md goes stale;
 # .github/workflows/dependabot-notices.yml regenerates it on the branch.
