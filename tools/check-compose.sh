@@ -395,6 +395,56 @@ ok proxy-set "the proxy's settings reach it, and the exit's interface names agre
   $p.PANEL_ALLOW_ROOT == "1" and .services.proxy.user == "0:0"'
 pass "proxy overlay: added to the NetBird exit and the native sidecar, hardened, holding only its own state and password"
 
+# --- several exits in one project -------------------------------------------
+# docs/examples/several-exits (docs/several-exits.md): one full native sidecar
+# and one proxy-only exit, each extending the shipped service. Each exit must
+# resolve as the shipped exit does except for its name, its settings' values,
+# its own directory's mounts and its fixed address; the proxy as the shipped
+# proxy except that it is bound to its own exit; and no mount may reach back
+# into the Molebridge directory the services came from.
+ex=docs/examples/several-exits
+docker compose --env-file "$ex/.env.example" -f "$ex/compose.yaml" config --format json > "$work/several.json" ||
+    fail "$ex/compose.yaml does not resolve with its .env.example"
+exdir=$(CDPATH='' cd -- "$ex" && pwd)
+ok several "services are app, exit-a, exit-b and proxy-b" '.services | keys == ["app","exit-a","exit-b","proxy-b"]'
+for e in exit-a exit-b; do
+    jq -e --arg e "$e" --arg dir "$exdir/$e/" --slurpfile s "$work/nsc.json" '
+      def same: del(.container_name, .environment, .volumes, .networks, .build, .env_file);
+      .services[$e] as $x | $s[0].services.exit as $shipped |
+      ($x | same) == ($shipped | same) and
+      ($x.build == null) and ($x.env_file == null) and
+      ($x.container_name == "several-exits-" + $e) and
+      ($x.environment | keys) == ($shipped.environment | keys) and
+      $x.environment.EXIT_KIND == "sidecar" and $x.environment.TUNNEL_BACKEND == "native" and
+      ([$x.volumes[].target] | sort) == ([$shipped.volumes[].target] | sort) and
+      ([$x.volumes[].source | startswith($dir)] | all) and
+      ($x.networks.default.ipv4_address | type) == "string"' "$work/several.json" >/dev/null ||
+        fail "several: $e is not the shipped exit with only its name, settings, own mounts and address changed"
+done
+jq -e --arg dir "$exdir/exit-b/" --slurpfile s "$work/nsc-proxy.json" '
+  def same: del(.container_name, .network_mode, .depends_on, .environment, .volumes);
+  .services["proxy-b"] as $p | .services["exit-b"] as $b | $s[0].services.proxy as $shipped |
+  ($p | same) == ($shipped | same) and
+  $p.network_mode == "service:exit-b" and
+  ($p.depends_on | keys) == ["exit-b"] and $p.depends_on["exit-b"].condition == "service_healthy" and $p.depends_on["exit-b"].restart == true and
+  ($p.environment | keys) == ($shipped.environment | keys) and
+  $p.environment.PROVIDER == $b.environment.PROVIDER and $p.environment.TUNNEL_INTERFACE == $b.environment.EXIT_IF and
+  $p.environment.PROXY_LISTEN == ($b.networks.default.ipv4_address + ":1080") and $p.environment.OVERLAY_IF == "eth0" and
+  $p.environment.PROXY_PASSWORD_FILE == "/run/secrets/proxy/password" and
+  ([$p.volumes[].target] | sort) == ([$shipped.volumes[].target] | sort) and
+  ([$p.volumes[].source | startswith($dir)] | all) and
+  ([$p.volumes[] | select(.target == "/state/applier") | .read_only] == [true])' "$work/several.json" >/dev/null ||
+    fail "several: proxy-b is not the shipped proxy bound to exit-b's namespace, tunnel, address and directory"
+ok several "each exit's firewall lets through only the other exit's address; the application holds nothing" '
+  '"$defs"' .services["exit-a"] as $a | .services["exit-b"] as $b |
+  ($a.environment.SIDECAR_LAN_CIDRS | split(",") | first) == ($b.networks.default.ipv4_address + "/32") and
+  $b.environment.SIDECAR_LAN_CIDRS == ($a.networks.default.ipv4_address + "/32") and
+  $a.environment.EXIT_IF != "" and $b.environment.EXIT_IF != "" and
+  (.services.app | hardened and (has("cap_add") | not) and .network_mode == "service:exit-a" and .volumes == null and
+    .depends_on["exit-a"].condition == "service_healthy") and
+  ([.services | to_entries[] | select(.key != "proxy-b") | .value.volumes[]? | (.source // "") | select(test("secrets/proxy|state/proxy"))] == [])'
+pass "several exits: each exit and proxy is the shipped one with its own name, settings, directory and address"
+
 # --- the settings -----------------------------------------------------------
 # .env.example lists at most 20 settings, once each, and every one is read by
 # the Compose file; every ${NAME} the Compose files use that has no default

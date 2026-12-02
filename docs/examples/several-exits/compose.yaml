@@ -1,0 +1,155 @@
+# Several native sidecars, each with an optional proxy, in one Compose
+# project (docs/several-exits.md). EXPERIMENTAL: this shape has not run on a
+# real host; docs/testing.md records what has.
+#
+# The shape: one full native sidecar (exit-a, PIA here) with your
+# applications in its namespace, fail-closed by its routing contract and
+# firewall, plus a proxy-only exit (exit-b, Mullvad here): a native sidecar
+# with nothing in its namespace but `molebridge proxy`, which exit-a's
+# applications reach as a SOCKS5 or HTTP CONNECT proxy. Add exits by
+# repeating exit-b and proxy-b with a new name and directory.
+#
+# Every service extends the one Molebridge ships, so it keeps the shipped
+# capabilities, read-only root, limits and health check. Three things are
+# replaced, never merged, and the checks in tools/check-compose.sh hold this
+# file to them:
+#   - volumes: !override. A mount you don't list would otherwise be
+#     inherited with its source resolved next to the file it came from, the
+#     Molebridge directory, not this one.
+#   - build: !reset. Only a checkout builds the image.
+#   - container_name, network_mode and depends_on, which name the exit.
+# Settings are your own variables, one set per exit (.env.example here).
+#
+# MB is where you unpacked the release bundle (or a checkout); this file
+# sits in docs/examples/several-exits of a checkout. Needs Docker Compose
+# 2.24.4 or later for !override and !reset; podman-compose is untested.
+name: several-exits
+
+x-mb-native: &mb-native
+  file: ${MB:-../../..}/compose.native-sidecar.yaml
+  service: exit
+x-mb-proxy: &mb-proxy
+  file: ${MB:-../../..}/compose.proxy.yaml
+  service: proxy
+
+services:
+  # The full sidecar: your applications join its namespace.
+  exit-a:
+    extends: *mb-native
+    build: !reset null
+    container_name: "${COMPOSE_PROJECT_NAME:-several-exits}-exit-a"
+    environment:
+      PROVIDER: "${A_PROVIDER:?set A_PROVIDER}"
+      EXIT_IF: "${A_EXIT_IF:?set A_EXIT_IF}"
+      SERVER: "${A_SERVER:-}"
+      # exit-b's address, so the applications here reach its proxy. Add
+      # what else they may reach outside the tunnel (docs/native-sidecar.md).
+      SIDECAR_LAN_CIDRS: "${B_ADDRESS:?set B_ADDRESS}/32${A_EXTRA_LAN_CIDRS:+,}${A_EXTRA_LAN_CIDRS:-}"
+      SIDECAR_HOST_RESOLVERS: "${A_SIDECAR_HOST_RESOLVERS:-}"
+      PIA_PORT_FORWARD: "off"
+      GATUS_URL: ""
+      GATUS_ENDPOINT: exit-a
+    env_file: !reset []
+    networks:
+      default:
+        ipv4_address: "${A_ADDRESS:?set A_ADDRESS}"
+    volumes: !override
+      - ./exit-a/tunnel/wg_confs:/config/wg_confs:ro
+      - ./exit-a/state/panel:/state/panel:ro
+      - ./exit-a/state/applier:/state/applier
+      # PIA only, but the directory must exist for every provider.
+      - type: bind
+        source: ./exit-a/secrets/pia
+        target: /run/secrets/pia
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # The proxy-only exit: a native sidecar with only its proxy beside it.
+  exit-b:
+    extends: *mb-native
+    build: !reset null
+    container_name: "${COMPOSE_PROJECT_NAME:-several-exits}-exit-b"
+    environment:
+      PROVIDER: "${B_PROVIDER:?set B_PROVIDER}"
+      EXIT_IF: "${B_EXIT_IF:?set B_EXIT_IF}"
+      SERVER: "${B_SERVER:-}"
+      # Only exit-a's address: the replies to its applications' proxy
+      # connections. Nothing else here leaves outside the tunnel.
+      SIDECAR_LAN_CIDRS: "${A_ADDRESS:?set A_ADDRESS}/32"
+      SIDECAR_HOST_RESOLVERS: "${B_SIDECAR_HOST_RESOLVERS:-}"
+      PIA_PORT_FORWARD: "off"
+      GATUS_URL: ""
+      GATUS_ENDPOINT: exit-b
+    env_file: !reset []
+    networks:
+      default:
+        ipv4_address: "${B_ADDRESS:?set B_ADDRESS}"
+    volumes: !override
+      - ./exit-b/tunnel/wg_confs:/config/wg_confs:ro
+      - ./exit-b/state/panel:/state/panel:ro
+      - ./exit-b/state/applier:/state/applier
+      - type: bind
+        source: ./exit-b/secrets/pia
+        target: /run/secrets/pia
+        read_only: true
+        bind:
+          create_host_path: false
+
+  proxy-b:
+    extends: *mb-proxy
+    container_name: "${COMPOSE_PROJECT_NAME:-several-exits}-proxy-b"
+    network_mode: service:exit-b
+    depends_on: !override
+      exit-b:
+        condition: service_healthy
+        restart: true
+    environment:
+      PROVIDER: "${B_PROVIDER:?set B_PROVIDER}"
+      TUNNEL_INTERFACE: "${B_EXIT_IF:?set B_EXIT_IF}"
+      # Not loopback: exit-a's applications are in another namespace and
+      # reach this proxy at exit-b's fixed address on the project network
+      # (docs/several-exits.md). The proxy refuses any address that isn't
+      # OVERLAY_IF's.
+      PROXY_LISTEN: "${B_ADDRESS:?set B_ADDRESS}:1080"
+      OVERLAY_IF: eth0
+      PROXY_DNS: "${B_PROXY_DNS:-}"
+    volumes: !override
+      - ./exit-b/state/applier:/state/applier:ro
+      - type: bind
+        source: ./exit-b/state/proxy
+        target: /state/proxy
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./exit-b/secrets/proxy
+        target: /run/secrets/proxy
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # A stand-in for your applications in exit-a's namespace. It only sleeps;
+  # replace it with your own, with the same restart, capabilities and
+  # depends_on (docs/native-sidecar.md#starting-at-boot).
+  app:
+    image: docker.io/library/busybox:1.37.0@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e
+    container_name: "${COMPOSE_PROJECT_NAME:-several-exits}-app"
+    restart: "no"
+    network_mode: service:exit-a
+    init: true
+    command: ["sleep", "2147483647"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    depends_on:
+      exit-a:
+        condition: service_healthy
+        restart: true
+
+networks:
+  default:
+    # One network, so each exit has exactly one interface (eth0, the
+    # shipped HOST_IF) and a fixed address the other exit's firewall names.
+    ipam:
+      config:
+        - subnet: "${PROJECT_SUBNET:?set PROJECT_SUBNET}"

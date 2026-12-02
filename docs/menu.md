@@ -100,7 +100,11 @@ one provider. On it you can have:
 | `port-sync` without `sidecar` | `molebridge init: port-sync runs in the native sidecar's namespace, beside your qBittorrent: it needs the sidecar way in.` |
 | no way in | `molebridge init: choose at least one way in: netbird-exit, sidecar, proxy.` |
 
-To run two ways in that don't share an exit, such as a NetBird exit for your
+To run several exits beside your own services in one Compose project, such
+as a native sidecar for your applications and a Mullvad proxy-only exit they
+use per connection, extend the shipped services
+([several exits in one project](several-exits.md); experimental, not run on
+a real host). To run two ways in that don't share an exit, such as a NetBird exit for your
 phones and a native sidecar for a download client, run `init` twice into two
 directories. Each is its own Compose project with its own exit, tunnel config
 and state, and each follows [setup](setup.md) on its own. Several NetBird
