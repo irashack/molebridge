@@ -404,5 +404,7 @@ repository's Compose files: `tools/make-bundle.sh` leaves it out of the release 
 `compose.override.yaml` by itself only when `COMPOSE_FILE` is unset; with a gluetun form, add it, as in
 `COMPOSE_FILE=compose.gluetun.yaml:compose.override.yaml`. Updating NetBird means changing `NETBIRD_VERSION` and both `NETBIRD_SHA256_*` hashes together, from
 `netbird_<version>_checksums.txt`, and reading the checks in `internal/nbprofile` against the new release's
-source. The base images are pinned by tag and index digest; update them deliberately and run the
+source. `sh tools/bump-netbird.sh [version]` moves the pin and checks both archives; the weekly **NetBird
+bump** workflow (`.github/workflows/netbird-bump.yml`) runs it and opens a pull request, `netbird/<version>`,
+for each new stable release, on which the source is read again before it is merged. The base images are pinned by tag and index digest; update them deliberately and run the
 [verification](docs/verification.md) afterward.

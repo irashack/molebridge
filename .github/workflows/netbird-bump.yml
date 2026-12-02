@@ -1,0 +1,91 @@
+name: NetBird bump
+
+# Dependabot watches the base images, Go modules and actions, but not the
+# NetBird client: its pin in the Dockerfile is a release URL and two archive
+# hashes, which Dependabot cannot update together. Weekly, and on demand, this
+# looks for a newer stable NetBird release and, when there is one, pushes
+# netbird/<version> with the pin moved (tools/bump-netbird.sh) and opens a pull
+# request for it. Like a Dependabot pull request it is a prompt, not a
+# release: the checks written against NetBird's source are read again and the
+# docs updated on the branch before it is merged (CONTRIBUTING.md, "Updating
+# NetBird"). A push made with the workflow token starts no workflow, so CI is
+# dispatched on the branch afterwards. If the workflow token may not open pull
+# requests, an issue names the branch instead.
+
+on:
+  schedule:
+    # Mondays at 06:41 UTC, after the scan.
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: netbird-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Propose the newest NetBird
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Move the pin, push and propose
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          current=$(sed -n 's/^ARG NETBIRD_VERSION=//p' Dockerfile)
+          version=$(sh tools/bump-netbird.sh)
+          if [ -z "$version" ]; then
+            echo "NetBird $current is the newest stable release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="netbird/$version"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "$branch is already proposed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -q -m "build(netbird): NetBird $version in the image ($current before)" -- Dockerfile tools/check-image.sh
+          git push origin "HEAD:refs/heads/$branch"
+
+          body=$(mktemp)
+          cat > "$body" <<EOF
+          NetBird $version is out; the image pins $current. This branch moves the pin
+          (\`NETBIRD_VERSION\`, both \`NETBIRD_SHA256_*\` hashes from
+          [the checksums file](https://github.com/netbirdio/netbird/releases/download/v$version/netbird_${version}_checksums.txt),
+          and \`tools/check-image.sh\`); both archives were downloaded, hashed and
+          checked for the license files the Dockerfile copies.
+
+          Release notes: https://github.com/netbirdio/netbird/releases/tag/v$version
+          Changes: https://github.com/netbirdio/netbird/compare/v$current...v$version
+
+          Before merging, on this branch (CONTRIBUTING.md, "Updating NetBird"):
+          - Read the checks written against NetBird's source again at v$version
+            (\`internal/nbprofile\`, the entrypoint sequence in \`internal/exit/netbird.go\`,
+            the log lines in \`internal/exit/gluetun.go\`, the nftables objects in
+            \`internal/contract/status.go\`) and move their source references.
+          - Update the version in the docs and add a CHANGELOG entry.
+          - The candidate's live acceptance covers the new client on a real exit.
+          EOF
+          if url=$(gh pr create --base main --head "$branch" \
+                --title "build(netbird): NetBird $version in the image" --body-file "$body"); then
+            echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
+          else
+            # Actions may not be allowed to open pull requests here.
+            url=$(gh issue create --title "NetBird $version: open a pull request from $branch" \
+              --body-file "$body")
+            echo "Could not open a pull request; opened $url" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          gh workflow run ci.yml --ref "$branch"
