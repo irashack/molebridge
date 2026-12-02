@@ -38,14 +38,14 @@ RUN set -eu; \
 
 # Stage 2: the NetBird client release archive, checked against the hashes
 # committed here. The hashes are the linux_amd64 and linux_arm64 lines of
-#   https://github.com/netbirdio/netbird/releases/download/v0.82.1/netbird_0.82.1_checksums.txt
+#   https://github.com/netbirdio/netbird/releases/download/v0.84.1/netbird_0.84.1_checksums.txt
 # Update the version and both hashes together.
 # Alpine 3.24.4: https://hub.docker.com/_/alpine
 FROM --platform=$BUILDPLATFORM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS netbird
 ARG TARGETARCH
-ARG NETBIRD_VERSION=0.82.1
-ARG NETBIRD_SHA256_AMD64=c8f10b89dfa01b8bcad5ec25b666a83e351be4e22eb784b822478b9326a35423
-ARG NETBIRD_SHA256_ARM64=8c6a4d4084e1746a3c9b86f0ce8be1ca05544ba08d7dbb78609c5c9d6b009e0e
+ARG NETBIRD_VERSION=0.84.1
+ARG NETBIRD_SHA256_AMD64=f15fa32026307d58e41f8a7905d5f5448f902b3cb9af912f807fcc90aba18ded
+ARG NETBIRD_SHA256_ARM64=e5d5fd19c1ae05d1028b25759abd607754ea0f55377971f80ab9ac1818998ad8
 RUN apk add --no-cache ca-certificates
 WORKDIR /netbird
 RUN set -eu; \

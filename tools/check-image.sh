@@ -11,7 +11,7 @@
 set -eu
 image=${1:?usage: sh tools/check-image.sh <image> [platform]}
 platform=${2:-}
-netbird_version=${NETBIRD_VERSION:-0.82.1}
+netbird_version=${NETBIRD_VERSION:-0.84.1}
 variant=${VARIANT:-netbird}
 case "$variant" in netbird|core) ;; *) echo "VARIANT must be netbird or core" >&2; exit 2 ;; esac
 # 80 MB unpacked, as `du -sk` counts it (1 MB = 1000 * 1000 bytes).
