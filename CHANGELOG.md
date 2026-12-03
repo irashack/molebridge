@@ -6,6 +6,16 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+- New setting `EXIT_MTU` (native tunnel): the tunnel's MTU in place of the
+  config's `MTU` line, for a path to the provider smaller than 1420 plus
+  WireGuard's 60 bytes. A tunnel config's `MTU` (and `EXIT_MTU`) may now be
+  576 to 1500 for an IPv4-only tunnel; one that carries IPv6 still needs
+  1280. Where a pod's path was 1230 bytes, rootless Podman's pasta dropped
+  every larger outer packet instead of fragmenting it: TCP connected and DNS
+  answered, but TLS failed. `EXIT_MTU=1160` fixed it. With the gluetun
+  backend the exit refuses `EXIT_MTU`; set `WIREGUARD_MTU` on gluetun
+  ([the tunnel MTU](docs/configuration.md#the-tunnel-mtu)).
+
 - Fix: with the gluetun backend, an exit whose network exchange is on
   another network than `HOST_IF` (a Kubernetes service address on `eth0`
   while `HOST_IF` is a LAN attachment, say) timed out on every exchange
@@ -1372,7 +1382,11 @@ changes for the overlay kinds and the gluetun sidecar.
 - Known limitation: where a pod's routes carry a smaller MTU than the tunnel's
   encapsulated packets (Cilium on a NetBird overlay sets 1280), the tunnel's
   outer packets are fragmented; it works at some CPU cost
-  ([Kubernetes](docs/native-sidecar.md#kubernetes)).
+  ([Kubernetes](docs/native-sidecar.md#kubernetes)). Correction: that holds
+  only where the network fragments them, as Cilium does. Rootless Podman's
+  pasta drops an outer packet larger than its path instead, so TLS and other
+  large replies fail while small requests work; set `EXIT_MTU` there (added
+  after 0.14.6, [the tunnel MTU](docs/configuration.md#the-tunnel-mtu)).
 - `compose.native-sidecar.yaml` and `.env.native-sidecar.example`, in the release
   bundle. A Kubernetes pod example is in the page; it is not a packaged or
   supported form.

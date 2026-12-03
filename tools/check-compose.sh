@@ -95,7 +95,7 @@ ok native "the exit passes every override the binary reads, with the binary's de
   .services.exit.environment as $e |
   $e.ROUTING_RECONCILE_INTERVAL == "30" and $e.GUARD_GRACE == "30" and $e.EXIT_TABLE == "51821" and
   $e.OVERLAY_IF == "wt0" and $e.GATUS_ENDPOINT == "molebridge" and $e.STATE_DIR == "/state" and
-  $e.PIA_PORT_FORWARD == "off" and $e.PIA_PORT_FORWARD_TARGET == "" and $e.SERVER == ""'
+  $e.PIA_PORT_FORWARD == "off" and $e.PIA_PORT_FORWARD_TARGET == "" and $e.SERVER == "" and $e.EXIT_MTU == ""'
 ok native "a healthcheck that asks the binary" '.services.exit.healthcheck.test == ["CMD","/usr/local/bin/molebridge","health"]'
 ok native "the memory ceiling covers NordVPN's server list" '(.services.exit.deploy.resources.limits.memory | tonumber) >= 536870912'
 ok native "Switchyard: no capabilities, a user, its own network, loopback port, its own mounts only" '
@@ -261,7 +261,7 @@ ok nsc "the exit passes every override the binary reads, with the binary's defau
   .services.exit.environment as $e |
   $e.ROUTING_RECONCILE_INTERVAL == "30" and $e.GUARD_GRACE == "30" and $e.EXIT_TABLE == "51821" and
   $e.HOST_IF == "eth0" and $e.GATUS_ENDPOINT == "molebridge" and $e.GATUS_URL == "" and $e.STATE_DIR == "/state" and
-  $e.PIA_PORT_FORWARD == "off" and $e.SERVER == "" and $e.SIDECAR_LAN_CIDRS == "198.51.100.0/24" and $e.SIDECAR_HOST_RESOLVERS == ""'
+  $e.PIA_PORT_FORWARD == "off" and $e.SERVER == "" and $e.SIDECAR_LAN_CIDRS == "198.51.100.0/24" and $e.SIDECAR_HOST_RESOLVERS == "" and $e.EXIT_MTU == ""'
 ok nsc "the exit has tmpfs on /run only, no sysctls (it forwards nothing), and stops within the grace period" '
   (.services.exit.tmpfs | map(split(":")[0])) == ["/run"] and
   ((.services.exit.sysctls // {}) == {}) and .services.exit.stop_grace_period == "15s"'

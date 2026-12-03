@@ -59,6 +59,9 @@ services:
       PROVIDER: "${PROVIDER:-mullvad}"
       EXIT_IF: "${EXIT_IF:-mullvad}"
       EXIT_TABLE: "${EXIT_TABLE:-51821}"
+      # The tunnel MTU, empty for the config's own (1420): lower it where the
+      # path to the provider is smaller (docs/configuration.md#the-tunnel-mtu).
+      EXIT_MTU: "${EXIT_MTU:-}"
       OVERLAY_IF: "${OVERLAY_IF:-wt0}"
       OVERLAY_CIDR: "${OVERLAY_CIDR:?set OVERLAY_CIDR in .env (docs/configuration.md)}"
       OVERLAY6_CIDR: "${OVERLAY6_CIDR:-}"

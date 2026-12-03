@@ -394,6 +394,10 @@ func LoadSettings(env map[string]string, o LoadOptions) (*Settings, error) {
 		s.OtherConfs = tunnelconf.OtherConfs(s.ConfDir, cfg.ExitIf)
 	}
 
+	if err := s.applyMTU(get("EXIT_MTU")); err != nil {
+		return nil, err
+	}
+
 	if cfg.Kind == contract.Overlay {
 		if err := s.loadNetBird(env, cfg, o); err != nil {
 			return nil, err
@@ -732,4 +736,42 @@ func flatten(m map[string]string) []string {
 		out = append(out, k+"="+m[k])
 	}
 	return out
+}
+
+// applyMTU applies EXIT_MTU, when set, to every tunnel config in place of
+// the config's own MTU line: the tunnel MTU for a path smaller than the
+// default's 1420 plus WireGuard's overhead, without editing the key file
+// (docs/configuration.md#the-tunnel-mtu). Only the native backend owns a
+// tunnel; gluetun's is set on gluetun (WIREGUARD_MTU).
+func (s *Settings) applyMTU(v string) error {
+	if v == "" {
+		return nil
+	}
+	confs := []*tunnelconf.Conf{s.Conf}
+	for _, id := range s.Providers {
+		confs = append(confs, s.Confs[id])
+	}
+	ipv6, found := false, false
+	for _, c := range confs {
+		if c != nil {
+			found = true
+			ipv6 = ipv6 || c.Addr6.IsValid()
+		}
+	}
+	if !found {
+		return refuse("EXIT_MTU is for the native tunnel; with TUNNEL_BACKEND=gluetun set WIREGUARD_MTU on gluetun")
+	}
+	mtu, ok := tunnelconf.ParseMTU(v, ipv6)
+	if !ok {
+		if ipv6 {
+			return refuse("EXIT_MTU must be a whole number from 1280 to 1500 for a tunnel that carries IPv6")
+		}
+		return refuse("EXIT_MTU must be a whole number from 576 to 1500")
+	}
+	for _, c := range confs {
+		if c != nil {
+			c.MTU = mtu
+		}
+	}
+	return nil
 }
