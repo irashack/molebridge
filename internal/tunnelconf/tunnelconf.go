@@ -254,6 +254,27 @@ func key(v string) ([32]byte, bool) {
 	return out, true
 }
 
+// MaxMTU is the largest tunnel MTU a config or EXIT_MTU may set.
+const MaxMTU = 1500
+
+// MinMTU is the smallest tunnel MTU: 1280 when the tunnel carries IPv6, which
+// needs at least that much; 576 (the smallest datagram every IPv4 host must
+// accept) when it carries IPv4 only. A path smaller than 1280 plus
+// WireGuard's 60 bytes, such as a pod network under rootless Podman, needs a
+// tunnel MTU below 1280 (docs/configuration.md#the-tunnel-mtu).
+func MinMTU(ipv6 bool) int {
+	if ipv6 {
+		return 1280
+	}
+	return 576
+}
+
+// ParseMTU validates an MTU written as a canonical decimal (no leading zero)
+// for a tunnel that does or does not carry IPv6.
+func ParseMTU(v string, ipv6 bool) (int, bool) {
+	return number(v, MinMTU(ipv6), MaxMTU)
+}
+
 // number is the validator's number(): no leading zero, at most five digits,
 // within [lo, hi].
 func number(v string, lo, hi int) (int, bool) {
@@ -405,7 +426,7 @@ func Parse(text string, provider Provider, table uint32) (*Conf, error) {
 			return nil, reject("Address on line %d is not valid", seen["Address"])
 		}
 	}
-	if conf.MTU, ok = number(value["MTU"], 1280, 1500); !ok {
+	if conf.MTU, ok = number(value["MTU"], MinMTU(conf.Addr6.IsValid()), MaxMTU); !ok {
 		return nil, reject("MTU on line %d is not valid", seen["MTU"])
 	}
 	if value["Table"] != "off" {

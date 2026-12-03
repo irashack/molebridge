@@ -764,13 +764,15 @@ never from values on a command line. The notes that go with it:
 - **Strict reverse-path filtering breaks the tunnel.** See
   [prerequisites](#prerequisites). Pods on the k0s cluster with Cilium that
   this was tested against had `all=0` and `eth0=2`, which is fine.
-- **Where the pod's MTU is lower than the tunnel's, the tunnel's packets are
-  fragmented.** This is a known limitation. The tunnel's MTU is 1420 by default
-  and the tunnel config accepts 1280 to 1500, and the tunnel's encapsulated UDP
-  packets leave by the pod's host interface. Cilium on a NetBird overlay sets
-  an MTU of 1280 on the pod's default route, so each outer packet larger than
-  that is fragmented on the way out. It works, because Cilium tracks IPv4
-  fragments, at some CPU cost, which has not been measured.
+- **Where the pod's MTU is lower than the tunnel's, lower the tunnel's.** The
+  tunnel's MTU is 1420 by default, and the tunnel's encapsulated UDP packets
+  leave by the pod's host interface. Cilium on a NetBird overlay sets an MTU
+  of 1280 on the pod's default route, so each outer packet larger than that is
+  fragmented on the way out. That works, because Cilium tracks IPv4 fragments,
+  at some CPU cost, which has not been measured. A network that drops oversize
+  packets instead, such as rootless Podman's pasta, breaks TLS and other large
+  replies; set `EXIT_MTU` to the path's MTU minus 60 there
+  ([the tunnel MTU](configuration.md#the-tunnel-mtu)).
 - **No sysctl is needed**, so the pod needs no unsafe-sysctl allowance.
 - **`wireguard` must be loadable on the node.** A container can't load kernel
   modules; check with `modprobe wireguard` on the node

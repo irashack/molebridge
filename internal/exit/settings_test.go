@@ -123,6 +123,18 @@ func TestSettingsRefusals(t *testing.T) {
 			"molebridge-exit: PRIVATE_STATE_DIR must not be under "},
 		{"private state in the published directory", func(f *fixture) { f.env["PRIVATE_STATE_DIR"] = filepath.Join(f.env["STATE_DIR"], "applier", "exit") },
 			"molebridge-exit: PRIVATE_STATE_DIR must not be under "},
+		{"MTU too small", func(f *fixture) { f.env["EXIT_MTU"] = "575" }, "molebridge-exit: EXIT_MTU must be a whole number from 576 to 1500"},
+		{"MTU too large", func(f *fixture) { f.env["EXIT_MTU"] = "1501" }, "molebridge-exit: EXIT_MTU must be a whole number from 576 to 1500"},
+		{"MTU text", func(f *fixture) { f.env["EXIT_MTU"] = "auto" }, "molebridge-exit: EXIT_MTU must be a whole number from 576 to 1500"},
+		{"MTU below IPv6's minimum", func(f *fixture) {
+			p := filepath.Join(f.env["TUNNEL_CONF_DIR"], "mullvad.conf")
+			v6 := strings.NewReplacer("Address = 203.0.113.2/32", "Address = 203.0.113.2/32, 2001:db8::2/128",
+				"PostUp = ip route replace default dev %i table 51821\n", "PostUp = ip route replace default dev %i table 51821; ip -6 route replace default dev %i table 51821\n",
+				"PreDown = ip route del default dev %i table 51821\n", "PreDown = ip route del default dev %i table 51821; ip -6 route del default dev %i table 51821\n",
+				"AllowedIPs = 0.0.0.0/0", "AllowedIPs = 0.0.0.0/0, ::/0").Replace(mullvadConf)
+			os.WriteFile(p, []byte(v6), 0o600)
+			f.env["EXIT_MTU"] = "1160"
+		}, "molebridge-exit: EXIT_MTU must be a whole number from 1280 to 1500 for a tunnel that carries IPv6"},
 		{"private state missing", func(f *fixture) { f.env["PRIVATE_STATE_DIR"] = filepath.Join(f.env["STATE_DIR"], "exit") },
 			"molebridge-exit: the state directory "},
 	}
@@ -396,5 +408,20 @@ func TestFailoverSettings(t *testing.T) {
 	f.env["FAILOVER"] = "same-city"
 	if _, err := f.load(); err == nil || !strings.Contains(err.Error(), "FAILOVER needs TUNNEL_BACKEND=native") {
 		t.Fatalf("gluetun: %v", err)
+	}
+}
+
+// EXIT_MTU replaces the tunnel config's MTU line; unset or empty (compose's
+// default) leaves the config's own.
+func TestExitMTUOverridesTheConfig(t *testing.T) {
+	f := newFixture(t)
+	f.env["EXIT_MTU"] = ""
+	s, err := f.load()
+	if err != nil || s.Conf.MTU != 1420 {
+		t.Fatalf("empty: %v %v", err, s)
+	}
+	f.env["EXIT_MTU"] = "1160"
+	if s, err = f.load(); err != nil || s.Conf.MTU != 1160 {
+		t.Fatalf("1160: %v %v", err, s)
 	}
 }

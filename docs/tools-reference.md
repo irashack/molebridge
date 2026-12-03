@@ -109,7 +109,7 @@ The same with `podman run --rm` and no `--user`. The output name must be
   than `[Interface]` and the first `[Peer]` are ignored. The `DNS` line is
   dropped on purpose (clients keep their own resolvers).
 - Output: mode `0600`, replaced atomically if it exists, parent directories
-  created. It has `MTU = 1420`, `Table = off` and the two route hooks for the
+  created. It has `MTU = 1420` (`EXIT_MTU` overrides it at run time), `Table = off` and the two route hooks for the
   exit table, which the exit reads as route operations and never runs as shell.
   The downloaded server becomes the starting peer with
   `PersistentKeepalive = 25`; the panel changes it later.

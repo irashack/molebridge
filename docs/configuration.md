@@ -66,6 +66,7 @@ they differ the row says so.
 | `COMPOSE_PROJECT_NAME` | Compose | `molebridge` | Deployment identity used for container names, networks and the NetBird identity volume. Keep it unchanged after installation: changing it creates a fresh identity volume and enrolls a new peer. |
 | `OVERLAY_IF` | exit | `wt0` | NetBird's interface name inside the namespace. Compose also passes it as `NB_INTERFACE_NAME`; the exit refuses to start when the two differ. Keep it unchanged after the peer enrolls: the peer's stored profile keeps the name, and the exit refuses a profile for another interface ([troubleshooting](troubleshooting.md#startup)). Interface names here and in `EXIT_IF` and `HOST_IF` are 1 to 15 characters: letters, digits and `_`, plus `.` and `-` after the first. `OVERLAY_IF` and `EXIT_IF` must differ. |
 | `EXIT_TABLE` | exit | `51821` | Dedicated routing table (256 to 2147483647, canonical decimal). Must match the table in the tunnel config's `PostUp` and `PreDown` lines, or the exit refuses the config; see [the tunnel config](#the-tunnel-config). |
+| `EXIT_MTU` | exit | empty | The tunnel's MTU in place of the tunnel config's `MTU` line (576 to 1500, canonical decimal; 1280 to 1500 when the tunnel carries IPv6). Empty keeps the config's own, 1420 as the tools write it. See [the tunnel MTU](#the-tunnel-mtu). |
 | `PANEL_USER` | switchyard | `1000:1000` | The panel's `user:` inside its container, as `uid:gid`. On an engine that maps container uids to host uids directly, set it to your host user's `uid:gid` (`id -u` and `id -g`), the user that owns `state/`. On a rootless engine that remaps them, container root is already your host user and an unmapped uid cannot read the 0700 state tree: use `0:0` with `PANEL_ALLOW_ROOT=1`. The panel still holds no capabilities. |
 | `PANEL_ALLOW_ROOT` | switchyard | empty | Your statement that root in the panel container is deliberate (`PANEL_USER=0:0` on a rootless engine). The panel treats empty as unset and refuses to run as uid 0 unless this is exactly `1`; see [the panel's isolation check](#the-panels-isolation-check). |
 | `PANEL_FRAME_ANCESTORS` | switchyard | empty | Space-separated origins matching `https://[a-z0-9.-]+`: lowercase `https://` and host, with no port, path, trailing slash or wildcard. Example: `https://dashboard.example.net https://home.example.net`. Invalid entries are ignored; no accepted entries means framing is forbidden. |
@@ -228,7 +229,7 @@ any spelling but the one in the table with `unsupported field on line <n>`.
 | `[Interface]` | Once, first. |
 | `PrivateKey` | Required. A WireGuard key: 44 characters of base64 ending in `=`. |
 | `Address` | Mullvad and NordVPN: required. PIA: must be absent; the exit sets the address. Comma-separated: one IPv4 address and, for Mullvad only, at most one IPv6 address, each with `/32` or `/128` or no prefix. IPv4 without leading zeroes. |
-| `MTU` | Required, 1280 to 1500. The tools write 1420. |
+| `MTU` | Required, 576 to 1500; 1280 to 1500 when the config has an IPv6 address. The tools write 1420. `EXIT_MTU` replaces it ([the tunnel MTU](#the-tunnel-mtu)). |
 | `Table` | Required, `off`. |
 | `PostUp` | Required, exactly `ip route replace default dev %i table <EXIT_TABLE>`, followed by `; ip -6 route replace default dev %i table <EXIT_TABLE>` when the config has an IPv6 address. |
 | `PreDown` | Required, exactly `ip route del default dev %i table <EXIT_TABLE>`, followed by `; ip -6 route del default dev %i table <EXIT_TABLE>` when the config has an IPv6 address. |
@@ -279,6 +280,31 @@ A new config made by the tools takes the table from `-e EXIT_TABLE=<n>`.
 To check a config without starting anything, run
 `docker compose run --rm --no-deps exit check-config`
 ([setup](setup.md#5-check-then-start)).
+
+### The tunnel MTU
+
+The tunnel's packets leave wrapped in WireGuard's UDP, 60 bytes larger over
+IPv4. With the default MTU of 1420, the path to the provider must carry
+1480-byte packets, or the network on the way must fragment larger ones.
+Most networks do one or the other. Some do neither: rootless Podman's pasta
+drops a datagram larger than its own path instead of fragmenting it. The
+symptom is a tunnel that comes up, with DNS answers and TCP connections, but
+TLS handshakes and other large replies that never arrive (`unexpected EOF`).
+
+Set `EXIT_MTU` to the path's MTU minus 60, or lower. Where `ip link` in the
+namespace shows an MTU below 1480 on `HOST_IF`, start from that minus 60;
+the path beyond can still be smaller than the interface says. On one
+Kubernetes pod network under rootless Podman, `eth0` said 1280 but the path
+carried 1230: 1220 still failed and `EXIT_MTU=1160` worked. Check with an
+HTTPS fetch of a page of a few KB from inside the namespace, not with a short
+request: a short request fits whatever the MTU.
+
+`EXIT_MTU` applies to every tunnel config the exit loads (each provider's on
+a multi-provider exit), so the key files stay as the tools wrote them; editing
+a config's `MTU` line works too. An IPv4-only tunnel takes 576 to 1500; one
+that carries IPv6 (a Mullvad config with an IPv6 address) needs at least 1280,
+IPv6's minimum. The gluetun backend's tunnel is gluetun's: the exit refuses
+`EXIT_MTU` there; set gluetun's `WIREGUARD_MTU` instead.
 
 ### Secret files
 
@@ -649,6 +675,7 @@ because no gluetun and no NetBird runs.
 | `PROVIDER`, `EXIT_IF` | `pia`, `pia` in `.env.native-sidecar.example` | As in `.env`; `EXIT_IF` names the tunnel interface and its config file. |
 | `HOST_IF` | `eth0` | The namespace's interface toward the host (not `lo`, not `EXIT_IF`). The deletion check judges the exit's control-marked path against it (that path may leave by it or by the tunnel interface) and the watcher follows it; the firewall does not use it. An override in `.env`. |
 | `EXIT_TABLE` | `51821` | The exit table, whole number 256 to 2147483647; also the tunnel device's firewall mark, so it must differ from `CONTROL_MARK`. An override. |
+| `EXIT_MTU` | empty | The tunnel's MTU in place of the config's, for a path smaller than 1480 bytes ([the tunnel MTU](#the-tunnel-mtu)). An override. |
 | `CONTROL_MARK` | `0x1bd00` | The mark on the exit's own host-path sockets (the provider's login and downloads, PIA's registration, the Gatus push, and their name lookups): lowercase hexadecimal, leading `0x`, no leading zero, low byte zero. Set in the exit's environment only; the Compose file doesn't pass it. |
 | `PIA_PORT_FORWARD` | `off` | `on` forwards one PIA port to the namespace itself ([port forwarding](native-sidecar.md#port-forwarding)). `PIA_PORT_FORWARD_TARGET` is refused. |
 | `COMPOSE_PROFILES` | `example` in `.env.native-sidecar.example` | `example` runs a busybox that only sleeps, standing in for your applications; remove it once yours are in. `port-sync` runs the port-sync service. |

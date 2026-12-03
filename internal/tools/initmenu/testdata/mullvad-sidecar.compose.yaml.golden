@@ -48,6 +48,9 @@ services:
       PROVIDER: "${PROVIDER:-pia}"
       EXIT_IF: "${EXIT_IF:-pia}"
       EXIT_TABLE: "${EXIT_TABLE:-51821}"
+      # The tunnel MTU, empty for the config's own (1420): lower it where the
+      # path to the provider is smaller (docs/configuration.md#the-tunnel-mtu).
+      EXIT_MTU: "${EXIT_MTU:-}"
       HOST_IF: "${HOST_IF:-eth0}"
       # Where the applications may go outside the tunnel, comma-separated:
       # the engine's network for published ports and neighbours, a resolver

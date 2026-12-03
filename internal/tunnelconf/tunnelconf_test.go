@@ -168,6 +168,9 @@ func TestUnsupportedConfigsAreRefusedWithFixedMessages(t *testing.T) { // test_u
 		{Mullvad, r(mullvad, "Table = off", "Table = auto", 1), "Table on line"},
 		{Mullvad, r(mullvad, "MTU = 1420", "MTU = 9000", 1), "MTU on line"},
 		{Mullvad, r(mullvad, "MTU = 1420", "MTU = 01420", 1), "MTU on line"},
+		{Mullvad, r(mullvad, "MTU = 1420", "MTU = 1160", 1), "MTU on line"}, // IPv6 needs 1280
+		{Mullvad, r(mullvad4, "MTU = 1420", "MTU = 575", 1), "MTU on line"},
+		{PIA, r(piaConf, "MTU = 1420", "MTU = 1501", 1), "MTU on line"},
 		{Mullvad, r(mullvad, "MTU = 1420\n", "", 1), "MTU is missing"},
 		{Mullvad, r(mullvad, "MTU = 1420", "MTU = 1420\nDNS = 203.0.113.9", 1), "unsupported field on line"},
 		{Mullvad, r(mullvad, "MTU = 1420", "MTU = 1420\nSaveConfig = true", 1), "unsupported field on line"},
@@ -495,7 +498,7 @@ func FuzzParse(f *testing.F) {
 			return
 		}
 		// Accepted configs are internally consistent.
-		if c.MTU < 1280 || c.MTU > 1500 || c.Addr6.IsValid() && provider != Mullvad || (provider == Mullvad) != (c.Peer != nil) {
+		if c.MTU < MinMTU(c.Addr6.IsValid()) || c.MTU > MaxMTU || c.Addr6.IsValid() && provider != Mullvad || (provider == Mullvad) != (c.Peer != nil) {
 			t.Fatalf("%+v", c)
 		}
 		if provider == PIA && c.Addr4.IsValid() || provider != PIA && !c.Addr4.IsValid() {
@@ -505,4 +508,36 @@ func FuzzParse(f *testing.F) {
 			t.Fatalf("peer: %+v", c.Peer)
 		}
 	})
+}
+
+// An IPv4-only tunnel takes an MTU below 1280, for a path smaller than 1280
+// plus WireGuard's 60 bytes (rootless Podman's pasta on a 1230-byte pod path
+// drops what does not fit); a tunnel that carries IPv6 keeps IPv6's 1280.
+func TestASmallMTUIsAcceptedForAnIPv4OnlyTunnel(t *testing.T) {
+	r := strings.Replace
+	for _, tc := range []struct {
+		provider Provider
+		text     string
+		mtu      int
+	}{
+		{Mullvad, r(mullvad4, "MTU = 1420", "MTU = 1160", 1), 1160},
+		{Mullvad, r(mullvad4, "MTU = 1420", "MTU = 576", 1), 576},
+		{PIA, r(piaConf, "MTU = 1420", "MTU = 1160", 1), 1160},
+		{NordVPN, r(nordvpnConf, "MTU = 1420", "MTU = 1200", 1), 1200},
+		{Mullvad, r(mullvad, "MTU = 1420", "MTU = 1280", 1), 1280},
+	} {
+		c, msg := check(t, tc.text, tc.provider)
+		if c == nil || c.MTU != tc.mtu {
+			t.Errorf("%s %d: %v %q", tc.provider, tc.mtu, c, msg)
+		}
+	}
+	for _, tc := range []struct {
+		v    string
+		ipv6 bool
+		ok   bool
+	}{{"576", false, true}, {"575", false, false}, {"1279", true, false}, {"1280", true, true}, {"1500", false, true}, {"1501", false, false}, {"01160", false, false}, {"", false, false}} {
+		if _, ok := ParseMTU(tc.v, tc.ipv6); ok != tc.ok {
+			t.Errorf("ParseMTU(%q, %v) = %v", tc.v, tc.ipv6, ok)
+		}
+	}
 }
