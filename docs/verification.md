@@ -478,6 +478,22 @@ connects to it over loopback.
 `molebridge status --proxy` must say `ok` at the end, with no server benched
 that the drill didn't fail on purpose.
 
+Since policy 29 the same drill runs in three more places, each with the
+exit `ok` and no restart:
+
+- `proxy-live-pia` beside a native PIA overlay exit, and `proxy-live-nordvpn`
+  beside a native NordVPN overlay exit. Neither provider serves a proxy per
+  server inside its tunnel, so every connection leaves by the exit's current
+  server. Over SOCKS5h and HTTP `CONNECT`, `any` and the current server's
+  country (and its city, where the provider names one) must connect, with
+  the egress address the exit's own; a country that doesn't include the
+  current server must be refused; a wrong password must be refused; and the
+  counter of step 5 must show nothing of the proxy's outside the tunnel.
+- `proxy-live-native-sidecar` in a [native sidecar](native-sidecar.md)'s
+  namespace, with the sidecar's firewall in place, on any of the three
+  providers: the same checks as the provider's own drill (steps 1 to 5 for
+  Mullvad, the list above for PIA and NordVPN).
+
 ## Status and recovery
 
 These apply to every way in that writes a status record: the NetBird exit
