@@ -10,10 +10,12 @@ package exit
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/netip"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/irashack/molebridge/internal/contract"
 	"github.com/irashack/molebridge/internal/mutator"
@@ -224,5 +226,62 @@ func TestAFailedReplaceInANamespaceFailsClosedAndRecovers(t *testing.T) {
 	defer d.mu.Unlock()
 	for _, v := range d.violations {
 		t.Error(v)
+	}
+}
+
+// The tunnel loop's look at the links falls inside a provider change's
+// Replace, after the old link is gone and before the new one exists (seen
+// live on a multi-provider exit, 2026-12-04: the switch failed with "Routing
+// changed during the switch" and waited 60 s). Its bring-up, queued behind
+// the Replace, must leave the link the Replace built in place.
+func TestATunnelLoopLookInsideAReplaceLeavesTheNewLink(t *testing.T) {
+	from := tunnel.Params{ExitIf: "mullvad", Conf: drillConf(t, tunnelconf.NordVPN, "203.0.113.2/32")}
+	d := newReplaceDrill(t, from.Conf)
+	to := tunnel.Params{ExitIf: "mullvad", Conf: drillConf(t, tunnelconf.Mullvad, "203.0.113.7/32")}
+	w := &worker{
+		s:   &Settings{Routing: d.mut.Expected().Config, Provider: string(to.Conf.Provider), Conf: to.Conf, Env: map[string]string{}},
+		ctx: context.Background(), out: io.Discard, mut: d.mut,
+		src: fixedSource{string(to.Conf.Provider), to.Conf},
+	}
+	type outcome struct {
+		brought bool
+		err     error
+	}
+	result := make(chan outcome, 1)
+	var sawGone bool
+	tun, err := tunnel.Open(tunnel.Options{NetNS: d.ns.Fd(), BetweenLinks: func(context.Context) {
+		up, lerr := linkUp(d.obs, "mullvad")
+		sawGone = lerr == nil && !up
+		go func() {
+			brought, err := w.bringTunnelUp(d.tun, d.obs)
+			result <- outcome{brought, err}
+		}()
+		time.Sleep(200 * time.Millisecond)
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tun.Close() })
+	if err := tun.Replace(context.Background(), d.mut, from, to); err != nil {
+		t.Fatal(err)
+	}
+	if !sawGone {
+		t.Fatal("the look between the links found the link up")
+	}
+	built := d.ns.IP("-o", "link", "show", "dev", "mullvad")
+	var got outcome
+	select {
+	case got = <-result:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the bring-up never ran")
+	}
+	if got.err != nil || got.brought {
+		t.Fatalf("bring-up after the replacement: brought %v, %v; want the link left as built", got.brought, got.err)
+	}
+	if after := d.ns.IP("-o", "link", "show", "dev", "mullvad"); strings.Fields(after)[0] != strings.Fields(built)[0] {
+		t.Errorf("the link was rebuilt: %q, then %q", built, after)
+	}
+	if res, err := d.mut.ReconcileNow(context.Background(), "after"); err != nil || res.Repaired || !res.Verified {
+		t.Errorf("pass after the replacement: %+v %v", res, err)
 	}
 }

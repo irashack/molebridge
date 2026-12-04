@@ -682,29 +682,14 @@ func (w *worker) firewallLoop() {
 
 // tunnelLoop keeps the tunnel up: when the interface is missing or down it is
 // recreated, on the curve 2 s doubling to 60 s between failed attempts.
-func (w *worker) tunnelLoop(tun *tunnel.Manager, obs *rtnl.Conn) {
+func (w *worker) tunnelLoop(tun *tunnel.Manager, obs Observer) {
 	var delay time.Duration
 	var next time.Time
 	for {
-		up := false
-		if links, err := obs.Links(); err == nil {
-			for _, l := range links {
-				if l.Name == w.s.Routing.ExitIf && l.Up() {
-					up = true
-				}
-			}
-		}
+		up, _ := linkUp(obs, w.s.Routing.ExitIf)
 		w.tunnelUp.Store(up)
 		if !up && !time.Now().Before(next) {
-			w.logf("bringing the tunnel up")
-			err := w.mut.Do(w.ctx, "bring the tunnel up", func(tx *mutator.Tx) error {
-				p := w.tunnelParams()
-				if err := tun.UpContext(tx.Context(), p); err != nil {
-					return err
-				}
-				w.built.Store(p.Conf)
-				return nil
-			})
+			brought, err := w.bringTunnelUp(tun, obs)
 			if err != nil {
 				if w.ctx.Err() != nil {
 					return
@@ -714,8 +699,10 @@ func (w *worker) tunnelLoop(tun *tunnel.Manager, obs *rtnl.Conn) {
 				w.logf("tunnel bring-up failed (%v); retrying in %d s", err, int(delay/time.Second))
 			} else {
 				delay = 0
-				w.logf("tunnel up")
-				w.mut.Reconcile("tunnel up")
+				if brought {
+					w.logf("tunnel up")
+					w.mut.Reconcile("tunnel up")
+				}
 				w.tunnelUp.Store(true)
 			}
 		}
@@ -723,6 +710,47 @@ func (w *worker) tunnelLoop(tun *tunnel.Manager, obs *rtnl.Conn) {
 			return
 		}
 	}
+}
+
+// bringTunnelUp brings the tunnel up as one operation of the mutation owner,
+// unless the interface is up by the time that operation runs: brought is
+// false then. The loop looks at the links outside the owner, so its look can
+// fall inside another of the owner's operations that rebuilds the link, a
+// provider change's Replace, which deletes the old link before it creates the
+// new one. Bringing the tunnel up after that operation would delete and
+// recreate the link it had just built, and the switch being verified would
+// see its routing change and fail (a 60-second retry). When the links can't
+// be read, it brings the tunnel up as before.
+func (w *worker) bringTunnelUp(tun *tunnel.Manager, obs Observer) (bool, error) {
+	var brought atomic.Bool
+	err := w.mut.Do(w.ctx, "bring the tunnel up", func(tx *mutator.Tx) error {
+		if up, err := linkUp(obs, w.s.Routing.ExitIf); err == nil && up {
+			return nil
+		}
+		w.logf("bringing the tunnel up")
+		p := w.tunnelParams()
+		if err := tun.UpContext(tx.Context(), p); err != nil {
+			return err
+		}
+		w.built.Store(p.Conf)
+		brought.Store(true)
+		return nil
+	})
+	return brought.Load(), err
+}
+
+// linkUp is whether the interface name is present and up.
+func linkUp(obs Observer, name string) (bool, error) {
+	links, err := obs.Links()
+	if err != nil {
+		return false, err
+	}
+	for _, l := range links {
+		if l.Name == name && l.Up() {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // pipelineLoop runs the control cycle whenever the way in lets it (Cycle): at

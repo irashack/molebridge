@@ -11,6 +11,16 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 Upgrade from 0.14.5 by moving to the new image;
 what changed is below.
 
+- Fix: a multi-provider exit's switch to another provider could fail with
+  "Routing changed during the switch; retrying after recovery." and wait 60
+  seconds before it verified, although the new tunnel was up within a second.
+  The tunnel loop's check for a missing interface could fall inside the
+  provider change, after the old link was removed and before the new one
+  existed; its bring-up then ran right after the change and rebuilt the link
+  it had just made, under the switch's verification. It now checks the
+  interface again as part of the bring-up and leaves a link that is up. Live
+  acceptance saw it on two switches out of about forty.
+
 - New setting `EXIT_MTU` (native tunnel): the tunnel's MTU in place of the
   config's `MTU` line, for a path to the provider smaller than 1420 plus
   WireGuard's 60 bytes. A tunnel config's `MTU` (and `EXIT_MTU`) may now be
