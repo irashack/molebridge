@@ -173,6 +173,19 @@ gluetun exits are out of scope: gluetun owns their tunnel.
 
 ## Backlog
 
+### Post-quantum tunnels
+
+The tunnels are classical WireGuard today; only Molebridge's TLS is post-quantum
+(hybrid ML-KEM, where the server agrees). The plan is in [post-quantum
+cryptography](docs/design/post-quantum.md): first say so and keep the hybrid TLS
+on ([#194](https://github.com/irashack/molebridge/issues/194)), then Mullvad's
+quantum-resistant tunnels, a PSK from ML-KEM-1024 negotiated inside the tunnel
+([#195](https://github.com/irashack/molebridge/issues/195)), designed and spiked
+but not run against Mullvad yet. NordVPN's equivalent is a spike
+([#196](https://github.com/irashack/molebridge/issues/196)); NetBird's ML-KEM PSK,
+a WireGuard v2 handshake, PIA and post-quantum signing are watched for their
+triggers.
+
 ### Publishing the lease apart from the status record
 
 On a native exit the supervisor rewrites the whole `result.json` every 2
