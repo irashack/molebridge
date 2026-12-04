@@ -98,7 +98,8 @@ verified before it is released. Rootless Podman with Quadlet units is
 supported, but since 0.14.5 no release is tested on it
 ([releasing](docs/releasing.md#3-run-the-live-acceptance)). The native exits pass a tunnel-loss drill there, and since
 acceptance policy 18 the proxy a live drill on a Mullvad exit. CI runs the unit, namespace-drill and
-system-rig suites on every commit. Docker Engine, NetBird Cloud, phones, a
+system-rig suites on every pull request, every commit on `main` and every
+release tag. Docker Engine, NetBird Cloud, phones, a
 clean install from the signed bundle, a stack written by `molebridge init`,
 and the shipped Compose files on any engine have not been tested.
 

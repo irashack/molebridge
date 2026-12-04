@@ -1,7 +1,15 @@
 name: CI
 
+# A pull request's commits are tested by its pull_request run, so a push runs
+# CI only on main (auto-release waits for main's head to pass) and on release
+# tags (the acceptance policy counts CI on the candidate's tag: docs/releasing.md).
+# A branch without a pull request can be tested with workflow_dispatch, as
+# netbird-bump.yml and dependabot-notices.yml do after pushing with the
+# workflow token.
 on:
   push:
+    branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
