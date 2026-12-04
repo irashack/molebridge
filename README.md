@@ -131,6 +131,20 @@ exit. Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 - **NetBird only** for the exit; it was never built or tested for Tailscale or
   other overlays.
 
+## How it's made
+
+Molebridge is written by AI coding agents, mainly Anthropic's Claude, under
+its maintainer's direction. The maintainer decides what it does and how it
+behaves, and runs it on their own network; the agents write the code, the
+tests and these docs, and review each other's changes. A change merges only
+once CI passes: gofmt, `go vet`, staticcheck, govulncheck, the unit tests
+(also under the race detector), the panel script's tests, the namespace
+drills, the system rig and upgrade drills, a reproducible-binary check, and
+both images built and checked for amd64 and arm64. CodeQL scans each change
+as well. Each release candidate must also pass live acceptance on real hosts
+before it is released ([releasing](docs/releasing.md)). Bug reports and pull
+requests are read and answered the same way.
+
 ## Documentation
 
 **Start**
