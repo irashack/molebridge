@@ -71,13 +71,21 @@ func (e Exit) Has(provider string) bool {
 // CatalogFiles are a provider's catalogue and its error record: the exit's
 // RelaysPath and RelayErrorPath on a single-provider exit, and on a
 // multi-provider exit relays-<provider>.json and relay-error-<provider>.json
-// beside them, as its applier writes them (it writes no relays.json).
+// beside them, as its applier writes them (it writes no relays.json). The
+// names are built from the exit's configured provider, never from the
+// argument: a provider that is not one of the exit's has no files (both
+// empty), so a name from a request can't steer the path.
 func (e Exit) CatalogFiles(provider string) (relays, relayError string) {
 	if !e.Multi() {
 		return e.RelaysPath, e.RelayErrorPath
 	}
-	dir := filepath.Dir(e.RelaysPath)
-	return filepath.Join(dir, "relays-"+provider+".json"), filepath.Join(dir, "relay-error-"+provider+".json")
+	for _, p := range e.Providers {
+		if p == provider {
+			dir := filepath.Dir(e.RelaysPath)
+			return filepath.Join(dir, "relays-"+p+".json"), filepath.Join(dir, "relay-error-"+p+".json")
+		}
+	}
+	return "", ""
 }
 
 // MetricsProvider is the provider metrics name: the provider, or a

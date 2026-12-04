@@ -58,6 +58,12 @@ func TestPanelExitsTakeAProviderSet(t *testing.T) {
 	if relays, _ := home.CatalogFiles("mullvad"); relays != "/state/home/applier/relays.json" {
 		t.Fatalf("single catalogue %q", relays)
 	}
+	// A provider that is not one of the exit's names no file, whatever it holds.
+	for _, other := range []string{"nordvpn", "../../etc/passwd", "pia/../x", ""} {
+		if relays, errs := both.CatalogFiles(other); relays != "" || errs != "" {
+			t.Fatalf("catalogue files for %q: %q %q", other, relays, errs)
+		}
+	}
 	for bad, want := range map[string]string{
 		"a=mullvad+":                               providerSetBad,
 		"a=+pia":                                   providerSetBad,
