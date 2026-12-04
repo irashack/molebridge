@@ -435,11 +435,14 @@ nothing of the proxy's outside the tunnel. The live drill on a real Mullvad
 exit passed once on a candidate of 0.14.0, before its release: locations,
 a session, HTTP `CONNECT`, a wrong password, and nothing of the proxy's
 outside the tunnel. Since acceptance policy 18 it runs on every release
-candidate ([the proxy drill](verification.md#the-proxy)). An image from
+candidate ([the proxy drill](verification.md#the-proxy)). Since policy 29
+every candidate also runs it live beside a PIA exit, beside a NordVPN exit
+and in a native sidecar's namespace ([testing](testing.md) says which
+candidates passed). An image from
 before the proxy role exits at once with `unknown role "proxy"`.
 
-**Not tested:** PIA and NordVPN, the native sidecar's namespace (on the rig
-or live), Docker Engine, rootless Podman (`PANEL_USER=0:0` with `PANEL_ALLOW_ROOT=1`), and
+**Not tested:** PIA, NordVPN and the native sidecar's namespace on the
+system rig (live only, from policy 29), Docker Engine, rootless Podman (`PANEL_USER=0:0` with `PANEL_ALLOW_ROOT=1`), and
 `STATE_GID` on Kubernetes ([testing](testing.md)).
 
 - **Relay choice is Mullvad only.** PIA and NordVPN offer only the exit's

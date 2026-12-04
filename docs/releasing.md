@@ -172,6 +172,13 @@ candidate's digest. Then run what the policy names:
   drills the deletion on every commit (`TestSystemRigIngressGuardDeleted`);
   the live run is what shows a real host's nftables accepting the table.
 
+  Since policy 29, the proxy drill also runs beside a real PIA exit
+  (`proxy-live-pia`), a real NordVPN exit (`proxy-live-nordvpn`) and in a
+  native sidecar's namespace with its firewall in place
+  (`proxy-live-native-sidecar`): `any` and the exit's current server's
+  location connect, another country is refused, and egress is the exit's
+  server ([the drill](verification.md#the-proxy)).
+
   Since policy 26, rootless Podman with Quadlet is no longer a platform the
   acceptance needs: the policy names Kubernetes only. Up to policy 25, its
   `upgrade-from-<previous>` moved a gluetun sidecar's Quadlet units from the
@@ -217,6 +224,9 @@ For the policy above, the coverage is:
            {"id":"network-exchange-smoke","result":"passed"},
            {"id":"retired-server-move","result":"passed"},
            {"id":"proxy-live","result":"passed"},
+           {"id":"proxy-live-pia","result":"passed"},
+           {"id":"proxy-live-nordvpn","result":"passed"},
+           {"id":"proxy-live-native-sidecar","result":"passed"},
            {"id":"multi-provider-live","result":"passed"},
            {"id":"ingress-guard-live","result":"passed"}]}
 ```

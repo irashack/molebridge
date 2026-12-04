@@ -6,6 +6,11 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+## 0.14.6 — unreleased
+
+Upgrade from 0.14.5 by moving to the new image;
+what changed is below.
+
 - New setting `EXIT_MTU` (native tunnel): the tunnel's MTU in place of the
   config's `MTU` line, for a path to the provider smaller than 1420 plus
   WireGuard's 60 bytes. A tunnel config's `MTU` (and `EXIT_MTU`) may now be
@@ -31,10 +36,11 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
   the example to the shipped services. Experimental: not run on a real
   host.
 
-## 0.14.6 — unreleased
-
-Upgrade from 0.14.5 by moving to the new image;
-what changed is below.
+- Releases: acceptance policy 29 runs the proxy drill live beside a PIA
+  exit (`proxy-live-pia`), a NordVPN exit (`proxy-live-nordvpn`) and in a
+  native sidecar's namespace (`proxy-live-native-sidecar`), where until now
+  it ran live on Mullvad only
+  ([the proxy drill](docs/verification.md#the-proxy)).
 
 - Hardening: a native overlay exit checks its ingress guard (table
   `inet molebridge_guard`) on every pass and replaces it, atomically, when it
