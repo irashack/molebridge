@@ -1,7 +1,7 @@
 # Spike: Mullvad post-quantum PSK with ML-KEM-1024 alone
 
 Throwaway branch for [#195](https://github.com/irashack/molebridge/issues/195). Never merged, never tagged.
-The design is in [docs/roadmap/post-quantum.md](https://github.com/irashack/molebridge/blob/main/docs/roadmap/post-quantum.md) on main.
+The design is in [docs/design/post-quantum.md](https://github.com/irashack/molebridge/blob/main/docs/design/post-quantum.md) on main.
 
 `internal/mullvadpq` is a clean-room client for Mullvad's ephemeral peer service:
 - a hand-encoded protobuf, built from the field numbers in `ephemeralpeer.proto`;
