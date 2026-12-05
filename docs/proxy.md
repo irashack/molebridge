@@ -3,7 +3,7 @@
 **Every connection the proxy opens leaves through the tunnel, or fails. It
 promises nothing about traffic not sent to it.**
 
-**Experimental, and drilled live on Mullvad only**
+**Experimental; drilled live on Mullvad, PIA, NordVPN and a native sidecar**
 ([what was tested](#limits-and-what-wasnt-tested)).
 
 ## Who it is for
@@ -438,7 +438,12 @@ outside the tunnel. Since acceptance policy 18 it runs on every release
 candidate ([the proxy drill](verification.md#the-proxy)). Since policy 29
 every candidate also runs it live beside a PIA exit, beside a NordVPN exit
 and in a native sidecar's namespace ([testing](testing.md) says which
-candidates passed). An image from
+candidates passed). The first to pass all four was v0.14.6's
+candidate: on PIA and NordVPN `any`, the current server's country, city and
+server connected over SOCKS5h and HTTP `CONNECT` and left by the exit's
+server, another country was refused, and none of the proxy's packets left
+outside the tunnel; in a PIA native sidecar the same, with the sidecar's
+firewall unchanged before and after. An image from
 before the proxy role exits at once with `unknown role "proxy"`.
 
 **Not tested:** PIA, NordVPN and the native sidecar's namespace on the
@@ -447,6 +452,11 @@ system rig (live only, from policy 29), Docker Engine, rootless Podman (`PANEL_U
 
 - **Relay choice is Mullvad only.** PIA and NordVPN offer only the exit's
   current server; to leave elsewhere, switch the exit.
+- **PIA's egress address can differ from the record's.** A PIA server can
+  answer from more than one of its addresses, so a connection through the
+  proxy may leave from an address of the exit's server other than
+  `egress_ip` in the exit's status record. It is still that server, the one
+  the exit's own requests through the tunnel also leave by.
 - **Mullvad's relay proxies are Mullvad's.** Whether a relay's proxy answers,
   and from which address it connects, is up to Mullvad; the proxy only
   chooses the relay and benches the ones that fail.
