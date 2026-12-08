@@ -50,6 +50,9 @@ func TestNetBirdGateRefusesUnsupportedNetBirdSettings(t *testing.T) {
 		{"NB_INTERFACE_NAME", ""}, {"WT_INTERFACE_NAME", "wt0"}, {"WT_INTERFACE_NAME", "other0"},
 		{"NB_WG_KERNEL_DISABLED", "true"}, {"NB_ENABLE_ROSENPASS", "true"}, {"NB_ENABLE_ROSENPASS", "t"},
 		{"NB_ENABLE_ROSENPASS", "1"}, {"WT_ENABLE_ROSENPASS", "TRUE"},
+		{"NB_ENABLE_PQ_MLKEM", "on"}, {"NB_ENABLE_PQ_MLKEM", " ON "}, {"NB_ENABLE_PQ_MLKEM", "true"},
+		{"NB_ENABLE_PQ_MLKEM", "1"}, {"NB_ENABLE_PQ_MLKEM", "yes"}, {"WT_ENABLE_PQ_MLKEM", "T"},
+		{"NB_PQ_MLKEM_STRICT", "true"}, {"NB_PQ_MLKEM_STRICT", "strict"},
 		{"NB_DISABLE_USERSPACE_ROUTING", "false"}, {"NB_DISABLE_USERSPACE_ROUTING", ""},
 		{"NB_DISABLE_USERSPACE_ROUTING", "yes"},
 	} {
@@ -76,6 +79,8 @@ func TestNetBirdGateAcceptsSettingsThatKeepKernelMode(t *testing.T) {
 		{"NB_USE_NETSTACK_MODE", "TRUE"}, {"NB_USE_NETSTACK_MODE", "1"}, {"NB_WG_KERNEL_DISABLED", "1"},
 		{"NB_WG_KERNEL_DISABLED", "True"},
 		{"NB_FOREGROUND_MODE", "false"}, {"WT_FOREGROUND_MODE", "0"}, {"WT_INTERFACE_NAME", "mesh0"},
+		{"NB_ENABLE_PQ_MLKEM", ""}, {"NB_ENABLE_PQ_MLKEM", "off"}, {"NB_ENABLE_PQ_MLKEM", " False "},
+		{"WT_ENABLE_PQ_MLKEM", "0"}, {"NB_PQ_MLKEM_STRICT", "OFF"},
 	} {
 		t.Run(c.name+"="+c.value, func(t *testing.T) {
 			if _, err := CheckEnv(baseEnv(map[string]string{c.name: c.value}), ""); err != nil {

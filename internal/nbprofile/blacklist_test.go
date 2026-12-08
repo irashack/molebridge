@@ -21,7 +21,7 @@ func refusalFor(path, tunnel string) string {
 }
 
 func TestDefaultInterfaceBlacklistIsNetBird0821s(t *testing.T) {
-	// client/internal/profilemanager/config.go:56-59 at v0.82.1.
+	// client/internal/profilemanager/config.go:60-63 at v0.85.0.
 	want := []string{"wt0", "wt", "utun", "tun0", "zt", "ZeroTier", "wg", "ts", "Tailscale", "tailscale", "docker", "veth", "br-", "lo"}
 	got := DefaultInterfaceBlacklist()
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -128,7 +128,7 @@ func TestCheckBlacklistRefusesAmbiguousFiles(t *testing.T) {
 	for text, frag := range map[string]string{
 		`{"IFaceBlackList": ["mullvad"`:                                   "is not a valid JSON object",
 		`{"IFaceBlackList": ["mullvad"], "Köy": 1}`:                       "field name outside printable ASCII",
-		`{"WgIface": "a", "wgiface": "a", "IFaceBlackList": ["mullvad"]}`: "repeats WgIface or RosenpassEnabled",
+		`{"WgIface": "a", "wgiface": "a", "IFaceBlackList": ["mullvad"]}`: "repeats WgIface, RosenpassEnabled or MLKEMEnabled",
 	} {
 		f.write("default.json", text)
 		if _, err := CheckBlacklist(f.paths, "mullvad"); err == nil || !strings.Contains(err.Error(), frag) {

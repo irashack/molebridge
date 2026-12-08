@@ -98,22 +98,22 @@ func (s *Settings) loadNetBird(env map[string]string, cfg contract.Config, o Loa
 }
 
 // netbirdExtraBlacklist is the list `netbird up` ends up with for
-// --extra-iface-blacklist when the environment sets it, read as NetBird 0.82.1
-// reads it (client/cmd/root.go SetFlagsFromEnvVars, spf13/pflag's
-// StringSliceVar): for the old WT_ name and then the NB_ name, a variable that
-// is present (even empty) is given to the flag, whose value is Go's
-// encoding/csv reading of the text, one record, no trimming, no lazy quotes;
-// the first value replaces the default and the second is appended to it. A
-// value NetBird cannot parse is logged by NetBird and ignored, so it names no
-// interface at all: here it is a refusal.
+// --extra-iface-blacklist when the environment sets it, read as NetBird 0.85.0
+// reads it (client/cmd/root.go:254-299, SetFlagsFromEnvVars and
+// lookupFlagEnv, spf13/pflag's StringSliceVar): only one variable is used, the
+// NB_ name when it is present (even empty), else the old WT_ name, and its
+// value replaces the flag's default. The value is Go's encoding/csv reading of
+// the text, one record, no trimming, no lazy quotes. A value NetBird cannot
+// parse is logged by NetBird and ignored (the default is kept), so it names no
+// interface at all: here it is a refusal. (Up to 0.84, a present WT_ value
+// replaced the default and an NB_ value was appended to it.)
 //
 // An empty entry is refused too. NetBird compares with strings.HasPrefix, to
 // which an empty entry is a prefix of every name, so it would blacklist every
 // interface, the overlay's own addresses included, and leave NetBird unable to
 // connect; nobody writes it on purpose.
 func netbirdExtraBlacklist(env map[string]string) ([]string, error) {
-	var out []string
-	for _, name := range []string{"WT_EXTRA_IFACE_BLACKLIST", "NB_EXTRA_IFACE_BLACKLIST"} {
+	for _, name := range []string{"NB_EXTRA_IFACE_BLACKLIST", "WT_EXTRA_IFACE_BLACKLIST"} {
 		v, set := env[name]
 		if !set {
 			continue
@@ -127,9 +127,9 @@ func netbirdExtraBlacklist(env map[string]string) ([]string, error) {
 				return nil, refuse("%s has an empty entry, which NetBird reads as every interface", name)
 			}
 		}
-		out = append(out, entries...)
+		return entries, nil
 	}
-	return out, nil
+	return nil, nil
 }
 
 // readAsCSV is pflag's: the empty text is an empty list, anything else is the

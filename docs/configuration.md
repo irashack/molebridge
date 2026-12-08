@@ -527,8 +527,8 @@ node](netbird-exit.md).
 `compose.yaml` sets these on the `exit` service; they are not in `.env`.
 `NB_DISABLE_DNS=true` stops NetBird configuring the namespace's resolver.
 `NB_LOG_LEVEL=info`. `NB_INTERFACE_NAME` takes `OVERLAY_IF`,
-`NB_EXTRA_IFACE_BLACKLIST` takes `EXIT_IF` (the exit also reads NetBird's
-older name, `WT_EXTRA_IFACE_BLACKLIST`), and `NB_HOSTNAME` and
+`NB_EXTRA_IFACE_BLACKLIST` takes `EXIT_IF` (when it is unset, the exit reads
+NetBird's older name, `WT_EXTRA_IFACE_BLACKLIST`, as NetBird does), and `NB_HOSTNAME` and
 `NB_MANAGEMENT_URL` are the settings above. `NB_DISABLE_USERSPACE_ROUTING=true`
 is part of Molebridge's supported NetBird configuration, and the exit
 refuses to start NetBird without it.

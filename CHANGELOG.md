@@ -6,6 +6,35 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+- Security: the NetBird client in the image is now NetBird 0.85.0 (0.82.1
+  before), built from the release's source with the Go modules it bundles
+  at vulnerable versions raised: `github.com/pion/dtls/v3` 3.1.14,
+  `github.com/klauspost/compress` 1.20.2 and `github.com/gopacket/gopacket`
+  1.7.2, compiled with Go 1.27.4. This fixes the critical and high findings of
+  the weekly image scan
+  ([#19](https://github.com/irashack/molebridge/issues/19)): pion/dtls v2 and
+  v3, golang.org/x/net, golang.org/x/crypto, gRPC and klauspost/compress.
+  NetBird 0.85.0 itself no longer bundles pion/dtls v2. Still listed, with no
+  fix the client can take: `github.com/pion/stun/v3` 3.1.0 (medium; 3.1.5
+  needs a pion/transport NetBird has not moved to) and Alpine's busybox
+  (medium, no fix yet). NetBird's code is unmodified
+  ([third-party notices](THIRD_PARTY.md#netbird-client)); the pin and the
+  upgrades move together (`tools/bump-netbird.sh`, CONTRIBUTING's "Updating
+  NetBird").
+
+- NetBird 0.85.0 adds an ML-KEM post-quantum exchange, off by default, that
+  binds UDP 51833 on the overlay address. As with Rosenpass, the exit never
+  delivers overlay traffic to itself, so it refuses to start NetBird when
+  `NB_ENABLE_PQ_MLKEM`, `WT_ENABLE_PQ_MLKEM` or `NB_PQ_MLKEM_STRICT` is set to
+  anything but off, or a stored profile has `MLKEMEnabled`
+  ([troubleshooting](docs/troubleshooting.md#startup)). Don't require ML-KEM
+  of the exit's peers in NetBird's management settings.
+
+- NetBird 0.85.0 reads `NB_EXTRA_IFACE_BLACKLIST` alone when it is set, and
+  `WT_EXTRA_IFACE_BLACKLIST` only when it isn't (up to 0.84 it joined the
+  two). The first-enrollment check reads them the same way, so a tunnel
+  interface named only in the WT_ name no longer passes while NB_ is set.
+
 ## 0.14.6 — 2026-12-05
 
 Upgrade from 0.14.5 by moving to the new image;

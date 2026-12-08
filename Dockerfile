@@ -36,29 +36,56 @@ RUN set -eu; \
     CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOTOOLCHAIN=local GOFLAGS=-mod=vendor \
     go build -trimpath -buildvcs=false -tags "$GO_TAGS" -ldflags="-s -w -X main.version=$VERSION" -o /out/molebridge ./cmd/molebridge
 
-# Stage 2: the NetBird client release archive, checked against the hashes
-# committed here. The hashes are the linux_amd64 and linux_arm64 lines of
-#   https://github.com/netbirdio/netbird/releases/download/v0.82.1/netbird_0.82.1_checksums.txt
-# Update the version and both hashes together.
-# Alpine 3.24.4: https://hub.docker.com/_/alpine
-FROM --platform=$BUILDPLATFORM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS netbird
+# Stage 2: the NetBird client, built from the source of the pinned release
+# with the release's own flags (its .goreleaser.yaml `netbird` build), so the
+# Go modules it bundles can be moved past known vulnerabilities before NetBird
+# moves them itself. The source is the release tag's GitHub archive,
+#   https://github.com/netbirdio/netbird/archive/refs/tags/v0.85.0.tar.gz
+# checked against the SHA-256 committed here. NETBIRD_GO_UPGRADES lists the
+# modules raised above the release's go.mod, each `module@version`: every one
+# must be below that version in the release (a stale entry fails the build) and
+# must be in the binary at that version afterwards. Update the version, the
+# hash and the list together: `sh tools/bump-netbird.sh` does, and drops the
+# upgrades a new release already carries.
+# golang:1.27.4-alpine, the same image as stage 1.
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS netbird
 ARG TARGETARCH
-ARG NETBIRD_VERSION=0.82.1
-ARG NETBIRD_SHA256_AMD64=c8f10b89dfa01b8bcad5ec25b666a83e351be4e22eb784b822478b9326a35423
-ARG NETBIRD_SHA256_ARM64=8c6a4d4084e1746a3c9b86f0ce8be1ca05544ba08d7dbb78609c5c9d6b009e0e
-RUN apk add --no-cache ca-certificates
+ARG NETBIRD_VERSION=0.85.0
+ARG NETBIRD_SOURCE_SHA256=3ba36721ce69ccba261ee0b977eb75e75536328dbfdf2d58c1cc8b1ecc7575f9
+ARG NETBIRD_GO_UPGRADES="github.com/pion/dtls/v3@v3.1.14 github.com/klauspost/compress@v1.20.2 github.com/gopacket/gopacket@v1.7.2"
 WORKDIR /netbird
 RUN set -eu; \
-    case "$TARGETARCH" in \
-      amd64) sha="$NETBIRD_SHA256_AMD64" ;; \
-      arm64) sha="$NETBIRD_SHA256_ARM64" ;; \
-      *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
-    esac; \
-    archive="netbird_${NETBIRD_VERSION}_linux_${TARGETARCH}.tar.gz"; \
-    wget -q -O "$archive" "https://github.com/netbirdio/netbird/releases/download/v${NETBIRD_VERSION}/${archive}"; \
-    echo "${sha}  ${archive}" | sha256sum -c -; \
-    tar -xzf "$archive" netbird LICENSE LICENSES/AGPL-3.0.txt LICENSES/BSD-3-Clause.txt LICENSES/REUSE.toml; \
-    test -x netbird; \
+    case "$TARGETARCH" in amd64|arm64) ;; *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; esac; \
+    archive="netbird-${NETBIRD_VERSION}.tar.gz"; \
+    wget -q -O "$archive" "https://github.com/netbirdio/netbird/archive/refs/tags/v${NETBIRD_VERSION}.tar.gz"; \
+    echo "${NETBIRD_SOURCE_SHA256}  ${archive}" | sha256sum -c -; \
+    tar -xzf "$archive"; \
+    mv "netbird-${NETBIRD_VERSION}" src; \
+    rm "$archive"; \
+    cd src; \
+    export GOTOOLCHAIN=local; \
+    for want in $NETBIRD_GO_UPGRADES; do \
+      mod="${want%@*}"; ver="${want#*@}"; \
+      have=$(go list -m -f '{{.Version}}' "$mod"); \
+      if [ "$(printf '%s\n%s\n' "$have" "$ver" | sort -V | tail -n 1)" = "$have" ]; then \
+        echo "NetBird $NETBIRD_VERSION already has $mod $have: drop $want from NETBIRD_GO_UPGRADES" >&2; exit 1; \
+      fi; \
+      go get "$want"; \
+    done; \
+    CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" \
+    go build -trimpath -buildvcs=false -tags load_wgnt_from_rsrc \
+      -ldflags="-s -w -X github.com/netbirdio/netbird/version.version=${NETBIRD_VERSION}" \
+      -o /netbird/netbird ./client; \
+    go version -m /netbird/netbird > /netbird/buildinfo; \
+    for want in $NETBIRD_GO_UPGRADES; do \
+      awk -v m="${want%@*}" -v v="${want#*@}" '$1 == "dep" && $2 == m && $3 == v { found = 1 } END { exit !found }' /netbird/buildinfo || \
+        { echo "the NetBird client does not bundle $want" >&2; exit 1; }; \
+    done; \
+    cp LICENSE /netbird/LICENSE; \
+    mkdir /netbird/LICENSES; \
+    cp LICENSES/AGPL-3.0.txt LICENSES/BSD-3-Clause.txt LICENSES/REUSE.toml /netbird/LICENSES/; \
+    cd /netbird; \
+    rm -rf src buildinfo; \
     chmod 0755 netbird; \
     find LICENSE LICENSES -type d -exec chmod 0755 '{}' +; \
     find LICENSE LICENSES -type f -exec chmod 0644 '{}' +

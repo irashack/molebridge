@@ -48,14 +48,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## NetBird client
 
-The `netbird` binary in the image is the unmodified client from NetBird's
-release archive for the pinned version (`NETBIRD_VERSION` in the `Dockerfile`),
-checked against the SHA-256 committed there before it is unpacked. The client
-is BSD-3-Clause (copyright NetBird GmbH & AUTHORS); the archive's own
-`LICENSE` and `LICENSES/` are installed at `/usr/share/licenses/netbird/`.
-The archive's license map (`LICENSES/REUSE.toml`) puts only NetBird's
-`management/`, `signal/` and `relay/` services under AGPL-3.0, none of which
-is in the client. Source: <https://github.com/netbirdio/netbird>.
+The `netbird` binary in the image is NetBird's client, built from the source
+archive of the pinned release tag (`NETBIRD_VERSION` in the `Dockerfile`),
+checked against the SHA-256 committed there before it is unpacked, with the
+release's own build flags. NetBird's code is unmodified; the only change is to
+its `go.mod`: the Go modules in `NETBIRD_GO_UPGRADES` are raised to fixed
+versions of known vulnerabilities the release still bundles. The client is
+BSD-3-Clause (copyright NetBird GmbH & AUTHORS); the source's own `LICENSE`
+and `LICENSES/` are installed at `/usr/share/licenses/netbird/`. The license
+map (`LICENSES/REUSE.toml`) puts only NetBird's `management/`, `signal/` and
+`relay/` services under AGPL-3.0, none of which is in the client. Source:
+<https://github.com/netbirdio/netbird>.
 
 ## Alpine Linux base image
 

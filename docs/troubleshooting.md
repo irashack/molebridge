@@ -120,7 +120,7 @@ again. The refusals, by setting:
 | `ROUTING_RECONCILE_INTERVAL must be 2..60 seconds` | Whole seconds |
 | `GUARD_GRACE must be 5..30 seconds` | Whole seconds, canonical decimal; the lease's length |
 | `NetBird has no stored profile yet, so NB_EXTRA_IFACE_BLACKLIST must name the tunnel interface <if> (compose.yaml sets it to EXIT_IF); the new profile's interface blacklist is built from it` | A first enrollment with `NB_EXTRA_IFACE_BLACKLIST` removed or overridden to something that doesn't cover `EXIT_IF` |
-| `NB_EXTRA_IFACE_BLACKLIST is not a list NetBird can read (comma-separated, with CSV quoting); NetBird would ignore it`, `... has an empty entry, which NetBird reads as every interface` | The same setting, malformed (`WT_EXTRA_IFACE_BLACKLIST` is read too) |
+| `NB_EXTRA_IFACE_BLACKLIST is not a list NetBird can read (comma-separated, with CSV quoting); NetBird would ignore it`, `... has an empty entry, which NetBird reads as every interface` | The same setting, malformed (`WT_EXTRA_IFACE_BLACKLIST` is read instead when `NB_EXTRA_IFACE_BLACKLIST` is unset) |
 | `NB_INTERFACE_NAME (<a>) must equal OVERLAY_IF (<b>), the interface the routing contract guards` | Both are set from `OVERLAY_IF` in the Compose files |
 
 If the log ends with `molebridge-exit: the routing contract could not be
@@ -471,6 +471,14 @@ requirements. The reasons:
   The exit checks the default profile, `default.json`, and the legacy
   `/etc/netbird/config.json` and `/etc/wiretrustee/config.json` in the
   container if they exist.
+- `NB_ENABLE_PQ_MLKEM is set; NetBird's ML-KEM exchange cannot work on this
+  exit`, or the same for `WT_ENABLE_PQ_MLKEM` or `NB_PQ_MLKEM_STRICT`. NetBird's
+  post-quantum exchange binds a port on the overlay address, which the exit
+  never delivers to itself. Remove the variable, or set it to `off`.
+- `NetBird's ML-KEM exchange is enabled in a stored NetBird profile
+  (MLKEMEnabled)`. The peer was once brought up with `--enable-pq-mlkem`. Turn it
+  off in the profile as for Rosenpass above, with
+  `sed -i 's/"MLKEMEnabled": true/"MLKEMEnabled": false/' /var/lib/netbird/default.json`.
 - `a stored NetBird profile (<file>) uses a WireGuard interface other than <name>
   (WgIface)`. The peer's profile keeps the interface name it enrolled with (`wt0`
   if it names none), and it no longer matches `OVERLAY_IF`, usually because
@@ -486,13 +494,14 @@ requirements. The reasons:
   rare; it means `wt0`, so keep `OVERLAY_IF=wt0` for such a profile.
 - `cannot read the stored NetBird profile <file>`, `the stored NetBird profile
   <file> is not a valid JSON object`, `the stored NetBird profile <file> repeats
-  WgIface or RosenpassEnabled`, `the stored NetBird profile <file> repeats
+  WgIface, RosenpassEnabled or MLKEMEnabled`, `the stored NetBird profile <file> repeats
   IFaceBlackList` or `the stored NetBird profile <file> has a field name outside
   printable ASCII`, and the same for the active profile state (`cannot read the
   active NetBird profile state <file>`, `the active NetBird profile state <file> is
   not a valid JSON object`). NetBird doesn't write files like these; the file was
   edited by hand or damaged. Fix the JSON or the repeated field, keeping one
-  `WgIface` and at most one `RosenpassEnabled` set to `false`.
+  `WgIface` and at most one each of `RosenpassEnabled` and `MLKEMEnabled`, set
+  to `false`.
 - `the stored NetBird profile <file> does not exclude the tunnel interface <if>
   from NetBird's connection candidates; stop the exit and run fix-blacklist
   (docs/operations.md#netbird-interface-blacklist)`, or `... has an IFaceBlackList
