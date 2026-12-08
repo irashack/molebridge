@@ -9,7 +9,8 @@ promises nothing about traffic not sent to it.**
 ## Who it is for
 
 The proxy is a way in for programs that opt in: agents, scripts, a browser
-profile, anything you can point at a SOCKS5 or HTTP `CONNECT` proxy. It runs
+profile, anything you can point at a SOCKS5 or HTTP proxy (`CONNECT`, and
+plain `http://` requests as `HTTP_PROXY` sends them). It runs
 as `molebridge proxy` in the network namespace of a native exit, the
 [NetBird exit](netbird-exit.md) or the [native sidecar](native-sidecar.md),
 beside it. The username picks where a connection leaves (with Mullvad, any
@@ -45,8 +46,9 @@ provider, and a multi-provider exit ([below](#settings)).
   connection the exit's namespace opens itself, unbound, follows the main
   table, not the tunnel
   ([testing](testing.md#mullvads-socks5-proxies-through-an-exit)).
-- The names it resolves itself go to one resolver (`PROXY_DNS`) through the
-  same bound sockets, never to the system resolver or `/etc/hosts`.
+- The names it resolves itself go to the resolvers in `PROXY_DNS`, all asked
+  at once, through the same bound sockets, never to the system resolver or
+  `/etc/hosts` ([resolvers](#resolvers)).
 - With Mullvad, a connection goes to a Mullvad relay's own SOCKS5 proxy
   inside the tunnel, which resolves the target's name at the far end. A relay
   proxy's address is accepted only in `10.124.0.0/16`.
@@ -57,8 +59,12 @@ provider, and a multi-provider exit ([below](#settings)).
 - It runs with no capabilities, a read-only root and a non-root user, and
   refuses to start as root or with any capability.
 
-What it doesn't do: plain HTTP proxying (only `CONNECT`), SOCKS `BIND`, UDP,
-or anything for traffic that isn't sent to it.
+- A plain HTTP request takes the same path as a `CONNECT`: the same
+  password, the same refusal while the verdict is not `ok`, the same bound
+  connection ([plain HTTP](#plain-http)).
+
+What it doesn't do: SOCKS `BIND`, UDP, WebSocket or other upgrades over plain
+HTTP (use `CONNECT`), or anything for traffic that isn't sent to it.
 
 ## Set it up with Compose
 
@@ -138,7 +144,7 @@ Docker form is not recorded in [testing](testing.md).
 | `PROXY_MAX_CONNS` | `512` | The most client connections open at once, 1 to 65535. One more is closed before anything is read. |
 | `PROXY_MAX_CONNS_PER_CLIENT` | empty: off | The most connections one client address may hold open, 0 (off) to `PROXY_MAX_CONNS` ([limits per client](#limits-per-client-and-idle-connections)). |
 | `PROXY_IDLE_TIMEOUT` | empty: off | Seconds an open connection may carry nothing, either way, before the proxy closes it, 0 (off) to 86400 ([below](#limits-per-client-and-idle-connections)). |
-| `PROXY_DNS` | the provider's | The resolver, an IP address with an optional port (53 when left out), for the names the proxy resolves itself: Mullvad relay proxy names, and every target with PIA and NordVPN. Asked through the tunnel. The defaults are each provider's own: Mullvad `10.64.0.1:53`, PIA `10.0.0.243:53`, NordVPN `103.86.96.100:53`. |
+| `PROXY_DNS` | the provider's | The resolvers for the names the proxy resolves itself: Mullvad relay proxy names, and every target with PIA and NordVPN. One IP address with an optional port (53 when left out), or up to four separated by commas, all asked at once through the tunnel ([resolvers](#resolvers)). The defaults are each provider's own: Mullvad `10.64.0.1:53`, PIA `10.0.0.243:53,10.0.0.242:53`, NordVPN `103.86.96.100:53,103.86.99.100:53`. |
 | `OVERLAY_IF` | `wt0` | The only interface besides loopback whose addresses `PROXY_LISTEN` may use: NetBird's, as the exit's own `OVERLAY_IF`, or on Kubernetes the pod's own interface ([below](#on-kubernetes)). It must differ from `TUNNEL_INTERFACE`. |
 | `PANEL_ALLOW_ROOT` | empty | Exactly `1` lets the proxy run as uid 0, for `PANEL_USER=0:0` on a rootless engine ([rootless Podman](prerequisites.md#rootless-podman)). Any other value, as empty, refuses uid 0. Compose passes the stack's. |
 | `STATE_DIR` | `/state` | A clean absolute path. The exit's `applier/` is read from here (mounted read-only: `relays.json` and `result.json`), and the proxy writes `proxy/proxy.json`. |
@@ -177,7 +183,7 @@ states them under `limits`.
 
 ## Where it listens
 
-One address, taking both SOCKS5 and HTTP `CONNECT`. It must be loopback or an
+One address, taking SOCKS5, HTTP `CONNECT` and plain HTTP. It must be loopback or an
 address of the interface `OVERLAY_IF` names (NetBird's with Compose);
 anything else, including `0.0.0.0`, is refused at start, so the proxy is
 never offered on the host's other networks.
@@ -293,6 +299,57 @@ connection; `any` always matches. To leave elsewhere, switch the exit
 
 The exit's own server never changes for the proxy, and the proxy's choices
 never change the exit's.
+
+## Plain HTTP
+
+Programs with `HTTP_PROXY` (or `http_proxy`) set send `http://` URLs to the
+proxy as plain requests in absolute form, `GET http://example.net/path
+HTTP/1.1`, rather than through `CONNECT`: package managers fetching from
+`http://` mirrors, health checks, a crawler following an `http://` link. The
+proxy serves them:
+
+```sh
+http_proxy=http://any:<password>@127.0.0.1:1080 curl http://example.net/
+```
+
+- The request needs the same `Proxy-Authorization` as `CONNECT`; without it
+  the answer is `407`. The username picks where it leaves, as below.
+- It is sent on in origin form (`GET /path`) over a connection the proxy opens
+  as it opens a `CONNECT`'s, with `Host` taken from the URL. The proxy's
+  credentials and the hop-by-hop headers (`Connection` and the headers it
+  names, `Proxy-Connection`, `Keep-Alive`, `TE`, `Trailer`, `Upgrade`,
+  `Transfer-Encoding`) are removed both ways; every other header is passed on
+  as sent, and no `User-Agent` is added.
+- One request per connection: the proxy asks the target to close after its
+  response and closes the client's connection after passing it on. A request
+  pipelined behind the first is never sent. The body is re-framed with one
+  framing, so a request that carries both `Content-Length` and chunked
+  encoding is sent on chunked only, and one with two lengths is refused.
+- `Expect: 100-continue` is answered by the proxy; interim responses such as
+  `103 Early Hints` are passed on.
+- Refused with `400`: `https://` URLs (they go through `CONNECT`, which every
+  client uses for them), a request without a scheme and host (`GET /`),
+  credentials in the URL, a host that isn't a valid name or IP literal, and
+  `Upgrade` (WebSocket, h2c: use `CONNECT`). A target that doesn't answer
+  with HTTP gets `502`.
+
+Plain HTTP is unencrypted from the VPN server to the target; the tunnel
+covers the hop from the exit to the server only. Use `https://` where the
+target offers it.
+
+## Resolvers
+
+`PROXY_DNS` is one resolver or up to four, separated by commas. The proxy
+asks all of them at once, each through the tunnel, and takes the first
+answer with addresses. A "no such name" answer waits 250 ms for another
+resolver's addresses before it counts, so a resolver that knows a name the
+others don't still wins. A resolver that is down, slow or loses a datagram no
+longer holds up a connection while another answers; with one resolver, a
+lost query waited out its 5-second timeout. The defaults: Mullvad
+`10.64.0.1:53`, PIA `10.0.0.243:53,10.0.0.242:53` (PIA's own pair inside the
+tunnel) and NordVPN `103.86.96.100:53,103.86.99.100:53` (the two NordVPN
+publishes). Every target name goes to them with PIA and NordVPN; with Mullvad
+only the relay proxies' names do.
 
 ## Status
 
@@ -460,7 +517,7 @@ system rig (live only, from policy 29), Docker Engine, rootless Podman (`PANEL_U
 - **Mullvad's relay proxies are Mullvad's.** Whether a relay's proxy answers,
   and from which address it connects, is up to Mullvad; the proxy only
   chooses the relay and benches the ones that fail.
-- **TCP only.** No UDP and no plain HTTP proxying.
+- **TCP only.** No UDP. Plain HTTP is one request per connection.
 - **Not a kill switch.** It covers the connections sent to it. Programs that
   ignore their proxy setting, or a client that resolves names itself before
   connecting (`socks5://` rather than `socks5h://`), are outside the

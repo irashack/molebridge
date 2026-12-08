@@ -148,8 +148,10 @@ exit's namespace for programs that opt in, the username choosing a country,
 a city or a server, with sessions and benched servers, in its own container
 with no capabilities, keys or credentials, and a status file of its own
 ([the proxy](docs/proxy.md)). Every connection it opens leaves through the
-tunnel, or fails. It has been drilled live on a Mullvad NetBird exit only;
-PIA, NordVPN and the native sidecar's namespace have not been drilled.
+tunnel, or fails. Since 0.14.6 it is drilled live on Mullvad, PIA, NordVPN
+and a native sidecar on every candidate. Plain `http://` requests (for
+programs with `HTTP_PROXY` set) and several `PROXY_DNS` resolvers asked at
+once were added after 0.14.6; neither has run live yet.
 
 ### Automatic failover
 
@@ -182,9 +184,30 @@ on ([#194](https://github.com/irashack/molebridge/issues/194)), then Mullvad's
 quantum-resistant tunnels, a PSK from ML-KEM-1024 negotiated inside the tunnel
 ([#195](https://github.com/irashack/molebridge/issues/195)), designed and spiked
 but not run against Mullvad yet. NordVPN's equivalent is a spike
-([#196](https://github.com/irashack/molebridge/issues/196)); NetBird's ML-KEM PSK,
-a WireGuard v2 handshake, PIA and post-quantum signing are watched for their
-triggers.
+([#196](https://github.com/irashack/molebridge/issues/196)). NetBird's ML-KEM PSK
+shipped in NetBird 0.85.0, off by default; it binds a port on the overlay
+address, which the exit never delivers to itself, so the exit refuses it, as
+it refuses Rosenpass, until the ingress guard can admit that one port from
+peers. A WireGuard v2 handshake, PIA and post-quantum signing are watched for
+their triggers.
+
+### A redacted support bundle
+
+A bug report today needs `molebridge status`, `netbird status -d`, the rule,
+route and nftables dumps and the logs, each run by hand. `molebridge bundle`
+would write one file: the status record and verdict, the settings with
+secrets removed, those dumps, NetBird's status with peer names and addresses
+replaced, and the recent log lines. What it would take: an allowlist of fields
+and files rather than a list of things to remove, and tests that no key,
+password, token, account number or address leaves in it.
+
+### NetBird peer paths in the status
+
+Whether a device reaches the exit directly or through a NetBird relay decides
+how fast it is, and today you see it only in `netbird status -d`. The exit
+could count peers by path (direct, relayed, idle) in its status record,
+metrics and Switchyard, from NetBird's own status, with peer names only where
+the operator looks, never in metrics.
 
 ### Publishing the lease apart from the status record
 

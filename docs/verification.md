@@ -465,7 +465,10 @@ connects to it over loopback.
 2. Two connections with the same `<location>.<session>` username must leave
    by the same server.
 3. The same request through HTTP `CONNECT` on the same port must pass as in
-   step 1.
+   step 1. A plain `http://` request through the same port
+   (`http_proxy=http://any:<password>@127.0.0.1:1080 curl -sS -o /dev/null -w '%{http_code}' http://am.i.mullvad.net/json`)
+   must get the target's own answer (a redirect to `https://` counts), not a
+   `4xx` or `5xx` of the proxy's.
 4. A wrong password must be refused before any connection is made.
 5. Throughout, an nftables counter in the exit's namespace on the proxy's uid
    (`meta skuid`) must see its packets go out the tunnel and nothing else,

@@ -159,7 +159,7 @@ requests are read and answered the same way.
 - [Native sidecar](docs/native-sidecar.md): Molebridge's own tunnel, routing contract and firewall for containers.
 - [Several exits in one project](docs/several-exits.md): a native sidecar and proxy-only exits beside your own services.
 - [gluetun sidecar](docs/gluetun-sidecar.md): Switchyard for an ordinary gluetun that your containers share.
-- [Proxy](docs/proxy.md): SOCKS5 and HTTP `CONNECT` for programs that opt in.
+- [Proxy](docs/proxy.md): SOCKS5, HTTP `CONNECT` and plain HTTP for programs that opt in.
 - [Providers](docs/providers.md) and [other providers](docs/other-providers.md): how the providers differ, and why others aren't offered.
 
 **Extras**

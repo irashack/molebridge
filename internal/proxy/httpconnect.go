@@ -13,8 +13,8 @@ import (
 	"syscall"
 )
 
-// HTTP CONNECT, with Proxy-Authorization: Basic. Nothing else is proxied: no
-// plain HTTP requests, no other method.
+// HTTP CONNECT, and plain HTTP requests in absolute form (httpforward.go),
+// with Proxy-Authorization: Basic.
 type httpConn struct {
 	conn net.Conn
 	br   *bufio.Reader
@@ -32,8 +32,18 @@ func (c *httpConn) read() (request, bool) {
 		return request{}, false
 	}
 	if req.Method != http.MethodConnect {
-		c.respond(http.StatusMethodNotAllowed, "Allow: CONNECT\r\n")
-		return request{}, false
+		target, status := forwardTarget(req)
+		if status != 0 {
+			c.respond(status, "")
+			return request{}, false
+		}
+		username, password, ok := basicAuth(req.Header.Values("Proxy-Authorization"))
+		location, session, valid := c.s.authenticate(username, password)
+		if !ok || !valid {
+			c.respond(http.StatusProxyAuthRequired, "Proxy-Authenticate: "+proxyRealm+"\r\n")
+			return request{}, false
+		}
+		return request{location: location, session: session, target: target, forward: req}, true
 	}
 	if req.ContentLength != 0 || len(req.TransferEncoding) > 0 {
 		c.respond(http.StatusBadRequest, "")

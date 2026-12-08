@@ -727,7 +727,7 @@ service on top of `compose.yaml` or `compose.native-sidecar.yaml`
 | `PROXY_MAX_CONNS` | `512` | The most open client connections, 1 to 65535. |
 | `PROXY_MAX_CONNS_PER_CLIENT` | empty: off | The most open connections from one client address, 0 (off) to `PROXY_MAX_CONNS` ([the proxy](proxy.md#limits-per-client-and-idle-connections)). |
 | `PROXY_IDLE_TIMEOUT` | empty: off | Seconds an open connection may carry nothing before it is closed, 0 (off) to 86400. |
-| `PROXY_DNS` | empty: the provider's | The resolver for the names the proxy resolves itself, an IP address with an optional port, asked through the tunnel. Empty means Mullvad `10.64.0.1:53`, PIA `10.0.0.243:53` or NordVPN `103.86.96.100:53`. |
+| `PROXY_DNS` | empty: the provider's | The resolvers for the names the proxy resolves itself: an IP address with an optional port, or up to four separated by commas, all asked at once through the tunnel ([resolvers](proxy.md#resolvers)). Empty means Mullvad `10.64.0.1:53`, PIA `10.0.0.243:53,10.0.0.242:53` or NordVPN `103.86.96.100:53,103.86.99.100:53`. |
 
 The password is the one line in `secrets/proxy/password` (mode `0600`, owned
 by `PANEL_USER`), mounted read-only at `/run/secrets/proxy/password`

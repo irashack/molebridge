@@ -1,7 +1,8 @@
 // Package proxy is the core of `molebridge proxy` (docs/design/menu.md, "The
 // proxy"): one listener that takes SOCKS5 (RFC 1928 CONNECT, RFC 1929
-// username and password) and HTTP CONNECT from programs that opt in, and
-// opens each connection through an Upstream.
+// username and password), HTTP CONNECT and plain HTTP requests in absolute
+// form from programs that opt in, and opens each connection through an
+// Upstream.
 //
 // Its guarantee: every connection the proxy opens leaves through the tunnel,
 // or fails. It promises nothing about traffic not sent to it. This package
@@ -24,7 +25,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
+	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -331,6 +334,9 @@ func (s *server) clients() int {
 // request is a client's handshake, read and authenticated.
 type request struct {
 	location, session, target string
+	// forward is a plain HTTP request to send on (httpforward.go); nil for
+	// a connection (SOCKS5 CONNECT, HTTP CONNECT).
+	forward *http.Request
 }
 
 // handshake is one protocol's side of a connection.
@@ -348,7 +354,8 @@ type handshake interface {
 // handle serves one client connection.
 func (s *server) handle(ctx context.Context, conn net.Conn) {
 	_ = conn.SetDeadline(time.Now().Add(s.cfg.HandshakeTimeout)) // a socket deadline: the real clock
-	br := bufio.NewReaderSize(&io.LimitedReader{R: conn, N: maxHandshakeBytes}, 4096)
+	limit := &io.LimitedReader{R: conn, N: maxHandshakeBytes}
+	br := bufio.NewReaderSize(limit, 4096)
 	first, err := br.Peek(1)
 	if err != nil {
 		s.failed.Add(1)
@@ -369,6 +376,9 @@ func (s *server) handle(ctx context.Context, conn net.Conn) {
 		s.failed.Add(1)
 		return
 	}
+	// The bound is the handshake's: a forwarded request's body is read
+	// through br once the request is accepted.
+	limit.N = math.MaxInt64
 	// The handshake's deadline ends with the request; the dial has its own,
 	// and the reply gets a fresh one.
 	_ = conn.SetDeadline(time.Time{})
@@ -392,6 +402,19 @@ func (s *server) handle(ctx context.Context, conn net.Conn) {
 		return
 	}
 	defer up.Close()
+	if req.forward != nil {
+		_ = conn.SetWriteDeadline(time.Time{})
+		s.track(up, true)
+		defer s.track(up, false)
+		done, idled := h.(*httpConn).forward(req.forward, up, s.cfg.IdleTimeout)
+		if idled {
+			s.idleClosed.Add(1)
+		}
+		if !done {
+			s.failed.Add(1)
+		}
+		return
+	}
 	if err := h.ready(); err != nil {
 		s.failed.Add(1)
 		return

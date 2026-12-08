@@ -35,6 +35,23 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
   two). The first-enrollment check reads them the same way, so a tunnel
   interface named only in the WT_ name no longer passes while NB_ is set.
 
+- New: the proxy forwards plain HTTP requests (`GET http://example.net/
+  HTTP/1.1`, as programs with `HTTP_PROXY` set send `http://` URLs), beside
+  SOCKS5 and HTTP `CONNECT`, with the same password, verdict gate and
+  tunnel-bound connection. Hop-by-hop headers and the proxy's credentials are
+  removed both ways, the body is sent on with one framing, and each client
+  connection carries one request; `https://` URLs and upgrades still go
+  through `CONNECT` ([plain HTTP](docs/proxy.md#plain-http)). Until now these
+  requests got `405`.
+
+- New: `PROXY_DNS` takes up to four resolvers, separated by commas, and the
+  proxy asks them all at once, taking the first answer with addresses (a
+  "no such name" waits 250 ms for another resolver's). The defaults for PIA
+  (`10.0.0.243`, `10.0.0.242`) and NordVPN (`103.86.96.100`, `103.86.99.100`)
+  are now each provider's pair, so one lost query or a resolver that is down
+  no longer holds a connection for 5 seconds
+  ([resolvers](docs/proxy.md#resolvers)).
+
 ## 0.14.6 — 2026-12-05
 
 Upgrade from 0.14.5 by moving to the new image;

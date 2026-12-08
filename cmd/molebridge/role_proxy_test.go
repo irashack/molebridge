@@ -37,7 +37,7 @@ func TestProxySettingsDefaults(t *testing.T) {
 	if s != want {
 		t.Fatalf("got %+v\nwant %+v", s, want)
 	}
-	for provider, dns := range map[string]string{"pia": "10.0.0.243:53", "nordvpn": "103.86.96.100:53"} {
+	for provider, dns := range map[string]string{"pia": "10.0.0.243:53,10.0.0.242:53", "nordvpn": "103.86.96.100:53,103.86.99.100:53"} {
 		env := proxyEnv()
 		env["PROVIDER"] = provider
 		s, err := proxySettingsFrom(env)
@@ -77,11 +77,14 @@ func TestProxySettingsSet(t *testing.T) {
 		t.Fatalf("got %+v\nwant %+v", s, want)
 	}
 	for in, out := range map[string]string{
-		"192.0.2.53:5353":        "192.0.2.53:5353",
-		"[2001:db8::53]:53":      "[2001:db8::53]:53",
-		"2001:db8::53":           "[2001:db8::53]:53",
-		"::ffff:192.0.2.53":      "192.0.2.53:53",
-		"[::ffff:192.0.2.53]:53": "192.0.2.53:53",
+		"192.0.2.53:5353":                         "192.0.2.53:5353",
+		"[2001:db8::53]:53":                       "[2001:db8::53]:53",
+		"2001:db8::53":                            "[2001:db8::53]:53",
+		"::ffff:192.0.2.53":                       "192.0.2.53:53",
+		"[::ffff:192.0.2.53]:53":                  "192.0.2.53:53",
+		"192.0.2.53,198.51.100.53:5353":           "192.0.2.53:53,198.51.100.53:5353",
+		"192.0.2.53, [2001:db8::53]:53":           "192.0.2.53:53,[2001:db8::53]:53",
+		"192.0.2.1,192.0.2.2,192.0.2.3,192.0.2.4": "192.0.2.1:53,192.0.2.2:53,192.0.2.3:53,192.0.2.4:53",
 	} {
 		env["PROXY_DNS"] = in
 		if s, err := proxySettingsFrom(env); err != nil || s.DNS != out {
@@ -131,7 +134,10 @@ func TestProxySettingsRefusals(t *testing.T) {
 		{"PROXY_DNS", "192.0.2.53:70000", "PROXY_DNS must be an IP address"},
 		{"PROXY_DNS", "fe80::1%eth0", "PROXY_DNS must be an IP address"},
 		{"PROXY_DNS", "[fe80::1%eth0]:53", "PROXY_DNS must be an IP address"},
-		{"PROXY_DNS", "192.0.2.53:53,198.51.100.53:53", "PROXY_DNS must be an IP address"},
+		{"PROXY_DNS", "192.0.2.53:53,", "PROXY_DNS must be an IP address"},
+		{"PROXY_DNS", "192.0.2.53:53;198.51.100.53:53", "PROXY_DNS must be an IP address"},
+		{"PROXY_DNS", "192.0.2.1,192.0.2.2,192.0.2.3,192.0.2.4,192.0.2.5", "up to 4 of them"},
+		{"PROXY_DNS", "192.0.2.53,192.0.2.53:53", "PROXY_DNS lists the same resolver twice"},
 	}
 	for _, c := range cases {
 		env := proxyEnv()
