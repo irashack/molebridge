@@ -200,7 +200,7 @@ For the NetBird exit only; the sidecars need no NetBird account.
 
 - **A NetBird account**, either NetBird Cloud or self-hosted. The image
   carries the NetBird client at the version pinned in its `Dockerfile`
-  (0.82.1 at this writing); NetBird updates arrive as Molebridge patch
+  (0.85.0 at this writing); NetBird updates arrive as Molebridge patch
   releases. Only self-hosted servers have been tried: 0.78 and 0.79 with 0.79
   clients in earlier passes, and since then a self-hosted server with the
   image's client. NetBird Cloud has not. The account needs admin access, because
@@ -243,10 +243,12 @@ For the NetBird exit only; the sidecars need no NetBird account.
 
 - **Nothing else for the exit peer.** Don't enable NetBird SSH for it, don't
   give `exit-nodes` DNS nameservers, don't route domain resources or domain
-  routes through it, and don't turn on Rosenpass for it. None of them is
-  supported on the exit peer: unicast overlay traffic is never delivered to
-  the exit itself, so they don't work there. The exit refuses to start NetBird with
-  Rosenpass on ([troubleshooting](troubleshooting.md#startup)).
+  routes through it, and don't turn on Rosenpass or NetBird's ML-KEM
+  post-quantum exchange for it (nor require ML-KEM of its peers in NetBird's
+  management settings). None of them is supported on the exit peer: unicast
+  overlay traffic is never delivered to the exit itself, so they don't work
+  there. The exit refuses to start NetBird with Rosenpass or ML-KEM on
+  ([troubleshooting](troubleshooting.md#startup)).
 
 On phones, turn off *Force relay connection* in the NetBird app (Settings →
 Advanced). It's on by default to save battery, and it routes all exit traffic

@@ -114,17 +114,41 @@ func TestNetBirdGateReadsRosenpassAsGoDoes(t *testing.T) {
 	}
 }
 
+func TestNetBirdGateRefusesMLKEM(t *testing.T) {
+	for _, text := range []string{
+		`{"WgIface": "mesh0", "MLKEMEnabled": true}`,
+		`{"WgIface": "mesh0", "mlkemenabled": true}`,
+		`{"WgIface": "mesh0", "MLKEMEnabled": null}`,
+		`{"WgIface": "mesh0", "MLKEMEnabled": "false"}`,
+	} {
+		f := newFixture(t)
+		f.write("default.json", text)
+		err := CheckProfiles(f.paths, "mesh0")
+		if err == nil || err.Error() != "NetBird gate: refusing to start NetBird: NetBird's ML-KEM exchange is enabled in a stored NetBird profile (MLKEMEnabled) (see docs/troubleshooting.md)" {
+			t.Errorf("%q: error = %v", text, err)
+		}
+		notContent(t, err)
+	}
+	// Off, with the other fields 0.85.0 adds, is accepted.
+	f := newFixture(t)
+	f.write("default.json", `{"WgIface": "mesh0", "MLKEMEnabled": false, "MLKEMStrict": false, "AuthKey": "`+testKey+`", "Owners": ["u"], "ServerVNCAllowed": false, "DisableVNCApproval": false, "ForceRelay": false}`)
+	if err := CheckProfiles(f.paths, "mesh0"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestNetBirdGateRefusesARepeatedCheckedField(t *testing.T) {
 	for _, text := range []string{
 		`{"WgIface": "mesh0", "RosenpassEnabled": false, "rosenpassEnabled": true}`,
 		`{"WgIface": "mesh0", "wgiface": "mesh0"}`,
 		`{"WgIface": "mesh0", "WGIFACE": "wt0"}`,
 		`{"RosenpassEnabled": false, "WgIface": "mesh0", "RosenpassEnabled": false}`,
+		`{"WgIface": "mesh0", "MLKEMEnabled": false, "mlkemEnabled": false}`,
 	} {
 		f := newFixture(t)
 		path := f.write("default.json", text)
 		err := CheckProfiles(f.paths, "mesh0")
-		want := "NetBird gate: refusing to start NetBird: the stored NetBird profile " + path + " repeats WgIface or RosenpassEnabled (see docs/troubleshooting.md)"
+		want := "NetBird gate: refusing to start NetBird: the stored NetBird profile " + path + " repeats WgIface, RosenpassEnabled or MLKEMEnabled (see docs/troubleshooting.md)"
 		if err == nil || err.Error() != want {
 			t.Errorf("%q: error = %v", text, err)
 		}

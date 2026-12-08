@@ -48,6 +48,17 @@ func truthy(s string) bool {
 	return false
 }
 
+// clearlyOff reports whether a NetBird switch read by the daemon's pqkem
+// package or by pflag is off: empty (after trimming), "off", or a value
+// strconv.ParseBool reads as false, in any case.
+func clearlyOff(s string) bool {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "", "off", "0", "f", "false":
+		return true
+	}
+	return false
+}
+
 type envView map[string]string
 
 // get is `${NAME:-}`: unset and empty alike read as "".
@@ -149,24 +160,38 @@ func checkCommon(e envView, backend string) (Settings, error) {
 	}
 	// Rosenpass is not supported on the exit: its key exchange needs local
 	// delivery from the overlay. `netbird up` reads NB_ENABLE_ROSENPASS and
-	// the older WT_ name (client/cmd/root.go:223,251-272;
-	// client/cmd/up.go:93-94).
+	// the older WT_ name (client/cmd/root.go:225,254-299).
 	for _, name := range []string{"NB_ENABLE_ROSENPASS", "WT_ENABLE_ROSENPASS"} {
 		if err := mustBeOff(e, name, "Rosenpass cannot work on this exit"); err != nil {
 			return s, err
 		}
 	}
+	// NetBird's ML-KEM post-quantum PSK exchange (new in 0.85.0) is not
+	// supported either, for the same reason: it binds UDP 51833 on the
+	// overlay address (client/internal/pqkem_transport.go:14-18,38;
+	// client/internal/engine.go:625-676). The daemon turns it on from
+	// NB_ENABLE_PQ_MLKEM, read trimmed and in any case, with "on" and "off"
+	// beside strconv.ParseBool's values, and from an unreadable value when
+	// NB_PQ_MLKEM_STRICT is set (client/internal/pqkem/env.go:22-41); `netbird
+	// up --enable-pq-mlkem` reads the NB_ and WT_ names (client/cmd/pqkem.go,
+	// client/cmd/root.go:254-299). Only an empty value or one that clearly
+	// says off is accepted.
+	for _, name := range []string{"NB_ENABLE_PQ_MLKEM", "WT_ENABLE_PQ_MLKEM", "NB_PQ_MLKEM_STRICT"} {
+		if !clearlyOff(e.get(name)) {
+			return s, refuse(fmt.Sprintf("%s is set; NetBird's ML-KEM exchange cannot work on this exit", name))
+		}
+	}
 	// Foreground mode runs NetBird inside `netbird up`, with the profile
-	// chosen there instead of the daemon's (client/cmd/up.go:66,93-94,
-	// 143-146,197-273).
+	// chosen there instead of the daemon's (client/cmd/up.go:67,
+	// 143-146,194-269).
 	for _, name := range []string{"NB_FOREGROUND_MODE", "WT_FOREGROUND_MODE"} {
 		if err := mustBeOff(e, name, "Molebridge supports only NetBird's daemon mode"); err != nil {
 			return s, err
 		}
 	}
 	// `netbird up` takes the interface name from NB_INTERFACE_NAME, and from
-	// WT_INTERFACE_NAME when NB_ is unset (client/cmd/up.go:67,
-	// client/cmd/root.go:251-272). Both must name the guarded interface.
+	// WT_INTERFACE_NAME when NB_ is unset (client/cmd/up.go:71,
+	// client/cmd/root.go:254-299). Both must name the guarded interface.
 	if e.isSet("NB_INTERFACE_NAME") && e.get("NB_INTERFACE_NAME") == "" {
 		return s, refuse("NB_INTERFACE_NAME is empty")
 	}
@@ -174,9 +199,10 @@ func checkCommon(e envView, backend string) (Settings, error) {
 		return s, refuse(fmt.Sprintf("WT_INTERFACE_NAME is set and differs from the guarded interface %s", s.OverlayIF))
 	}
 	// Only NetBird's default profile, at its default location, is supported:
-	// NB_CONFIG and WT_CONFIG move it (client/cmd/root.go:171,251-272);
+	// NB_CONFIG and WT_CONFIG move it (client/cmd/root.go:254-299,432-434: the
+	// config flag of `service run` and `up`);
 	// NB_PROFILE and WT_PROFILE make `netbird up` switch to another
-	// (client/cmd/up.go:87,93-94,130-134).
+	// (client/cmd/up.go:91,130-134).
 	for _, name := range []string{"NB_CONFIG", "WT_CONFIG", "NB_PROFILE", "WT_PROFILE"} {
 		if e.isSet(name) {
 			return s, refuse(name + " is set; Molebridge supports only NetBird's default profile")

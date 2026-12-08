@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// DefaultInterfaceBlacklist is NetBird 0.82.1's default list
-// (client/internal/profilemanager/config.go:56-59, with
+// DefaultInterfaceBlacklist is NetBird 0.85.0's default list
+// (client/internal/profilemanager/config.go:60-63, with
 // iface.WgInterfaceDefault = "wt0" from client/iface/configurer/name.go:6).
 // NetBird fills it into an empty list at config load
-// (config.go:594-599, `len(config.IFaceBlackList) == 0`), so a list holding
+// (config.go:678-683, `len(config.IFaceBlackList) == 0`), so a list holding
 // only the tunnel interface would suppress every one of these.
 func DefaultInterfaceBlacklist() []string {
 	return []string{

@@ -14,10 +14,10 @@ import (
 const maxFileSize = 1 << 20
 
 // Default locations. NetBird's daemon keeps profiles under NB_STATE_DIR
-// (default /var/lib/netbird, profilemanager/service.go:65-87) and copies a
+// (default /var/lib/netbird, profilemanager/service.go:102-124) and copies a
 // legacy default profile in when its own is absent
-// (service.go:142-172); the CLI first migrates /etc/wiretrustee to
-// /etc/netbird (client/cmd/root.go:129-151,387-393).
+// (service.go:258-288); the CLI first migrates /etc/wiretrustee to
+// /etc/netbird (client/cmd/root.go:142-163,477-483).
 const (
 	DefaultStateDir = "/var/lib/netbird"
 	// DefaultSocket is the daemon's gRPC socket (client/cmd/root.go, the
@@ -91,6 +91,7 @@ const (
 	vBadKey    verdict = "badkey"
 	vDuplicate verdict = "duplicate"
 	vRosenpass verdict = "rosenpass"
+	vMLKEM     verdict = "mlkem"
 	vInterface verdict = "interface"
 	vOther     verdict = "other"
 	// vUnreadable is a file that could not be read as a regular file.
@@ -158,8 +159,10 @@ func load(path string, dupAny bool) loaded {
 // profileVerdict is the awk reader's "profile" mode, in its order: a file
 // that is not one valid JSON object, a root field name outside printable
 // ASCII, a checked field repeated in any case, Rosenpass present and not
-// false, an interface other than the guarded one. Absent or empty WgIface
-// means wt0 (profilemanager/config.go:525-533, iface/configurer/name.go:6).
+// false, ML-KEM present and not false (MLKEMEnabled, new in 0.85.0:
+// profilemanager/config.go:165), an interface other than the guarded one.
+// Absent or empty WgIface means wt0 (profilemanager/config.go:609-617,
+// iface/configurer/name.go:6).
 func profileVerdict(l loaded, overlayIF string) verdict {
 	if l.verdict != vOK && l.verdict != vDuplicate {
 		return l.verdict
@@ -167,12 +170,15 @@ func profileVerdict(l loaded, overlayIF string) verdict {
 	if l.root.hasNonPlainKey() {
 		return vBadKey
 	}
-	wg, rosen := l.root.lookup("wgiface"), l.root.lookup("rosenpassenabled")
-	if l.verdict == vDuplicate || len(wg) > 1 || len(rosen) > 1 {
+	wg, rosen, mlkem := l.root.lookup("wgiface"), l.root.lookup("rosenpassenabled"), l.root.lookup("mlkemenabled")
+	if l.verdict == vDuplicate || len(wg) > 1 || len(rosen) > 1 || len(mlkem) > 1 {
 		return vDuplicate
 	}
 	if len(rosen) == 1 && l.root.members[rosen[0]].kind != kindFalse {
 		return vRosenpass
+	}
+	if len(mlkem) == 1 && l.root.members[mlkem[0]].kind != kindFalse {
+		return vMLKEM
 	}
 	value := "wt0"
 	if len(wg) == 1 {
@@ -217,7 +223,7 @@ func activeVerdict(l loaded) verdict {
 }
 
 // CheckActive refuses an active-profile state that names another profile. An
-// absent file means the default profile (service.go:212-243). Nothing from
+// absent file means the default profile (service.go:328-359). Nothing from
 // the file is printed.
 func CheckActive(p Paths) error {
 	path := p.activeState()
@@ -261,10 +267,12 @@ func profileRefusal(file string, v verdict, overlayIF string) error {
 		return nil
 	case vRosenpass:
 		return refuse("Rosenpass is enabled in a stored NetBird profile (RosenpassEnabled)")
+	case vMLKEM:
+		return refuse("NetBird's ML-KEM exchange is enabled in a stored NetBird profile (MLKEMEnabled)")
 	case vInterface:
 		return refuse(fmt.Sprintf("a stored NetBird profile (%s) uses a WireGuard interface other than %s (WgIface)", file, overlayIF))
 	case vDuplicate:
-		return refuse(fmt.Sprintf("the stored NetBird profile %s repeats WgIface or RosenpassEnabled", file))
+		return refuse(fmt.Sprintf("the stored NetBird profile %s repeats WgIface, RosenpassEnabled or MLKEMEnabled", file))
 	case vDupList:
 		return refuse(fmt.Sprintf("the stored NetBird profile %s repeats IFaceBlackList", file))
 	case vBadKey:

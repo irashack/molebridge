@@ -1,8 +1,9 @@
 name: NetBird bump
 
 # Dependabot watches the base images, Go modules and actions, but not the
-# NetBird client: its pin in the Dockerfile is a release URL and two archive
-# hashes, which Dependabot cannot update together. Weekly, and on demand, this
+# NetBird client: its pin in the Dockerfile is a source archive, its hash and
+# the Go module upgrades applied on top, which Dependabot cannot update
+# together. Weekly, and on demand, this
 # looks for a newer stable NetBird release and, when there is one, pushes
 # netbird/<version> with the pin moved (tools/bump-netbird.sh) and opens a pull
 # request for it. Like a Dependabot pull request it is a prompt, not a
@@ -63,10 +64,13 @@ jobs:
           body=$(mktemp)
           cat > "$body" <<EOF
           NetBird $version is out; the image pins $current. This branch moves the pin
-          (\`NETBIRD_VERSION\`, both \`NETBIRD_SHA256_*\` hashes from
-          [the checksums file](https://github.com/netbirdio/netbird/releases/download/v$version/netbird_${version}_checksums.txt),
-          and \`tools/check-image.sh\`); both archives were downloaded, hashed and
-          checked for the license files the Dockerfile copies.
+          (\`NETBIRD_VERSION\`, \`NETBIRD_SOURCE_SHA256\` of
+          [the tag's source archive](https://github.com/netbirdio/netbird/archive/refs/tags/v$version.tar.gz),
+          \`NETBIRD_GO_UPGRADES\` without the modules $version already carries, and
+          \`tools/check-image.sh\`); the archive was downloaded, hashed and checked
+          for the client's sources and the license files the Dockerfile copies.
+          NetBird publishes no checksum for the source archive: the hash is the
+          one the workflow computed.
 
           Release notes: https://github.com/netbirdio/netbird/releases/tag/v$version
           Changes: https://github.com/netbirdio/netbird/compare/v$current...v$version
