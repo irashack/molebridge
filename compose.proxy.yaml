@@ -41,7 +41,7 @@ services:
     # 5.7 it needs CAP_NET_RAW, which the proxy refuses to hold, so its
     # connections fail there). It reads the exit's records, read-only,
     # and writes only its own state.
-    image: ghcr.io/irashack/molebridge-core:v0.14.6@sha256:da8d842de3e026d763a58a5dbb5eb10ca6d41cf7000a76479027a563e89cdece
+    image: ghcr.io/irashack/molebridge-core:v0.14.7@sha256:b7d365d33936a18a8cbbefcc5ab78f39c8b14b4eca4bfb87cd1dc9da7eda4d44
     command: ["proxy"]
     # With compose.native-sidecar.yaml set COMPOSE_PROJECT_NAME in .env if
     # another stack on this host already runs a molebridge-proxy container.
