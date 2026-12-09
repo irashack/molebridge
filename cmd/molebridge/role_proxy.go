@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -46,15 +47,15 @@ const (
 	maxProxyIdleTimeout   = 86400 // seconds: a day
 )
 
-// defaultProxyDNS is the resolver the proxy asks, through the tunnel, for
+// defaultProxyDNS is the resolvers the proxy asks, through the tunnel, for
 // the names it resolves itself, when PROXY_DNS is unset: each provider's own
-// resolver inside its tunnel (PIA's and Mullvad's as docs/native-sidecar.md
-// names them), and the first of the resolvers NordVPN publishes for its
-// customers.
+// resolvers inside its tunnel (PIA's and Mullvad's as docs/native-sidecar.md
+// names them), and the two resolvers NordVPN publishes for its customers.
+// Several are asked at once (tunneldial.Race).
 var defaultProxyDNS = map[string]string{
 	"mullvad": "10.64.0.1:53",
-	"pia":     "10.0.0.243:53",
-	"nordvpn": "103.86.96.100:53",
+	"pia":     "10.0.0.243:53,10.0.0.242:53",
+	"nordvpn": "103.86.96.100:53,103.86.99.100:53",
 }
 
 // proxySettings are the proxy's settings, checked.
@@ -68,7 +69,7 @@ type proxySettings struct {
 	IdleTimeout     int    // PROXY_IDLE_TIMEOUT, seconds: 0 is off
 	PasswordFile    string // PROXY_PASSWORD_FILE
 	OverlayIf       string // OVERLAY_IF: NetBird's interface, whose addresses PROXY_LISTEN may use
-	DNS             string // PROXY_DNS: "ip:port"
+	DNS             string // PROXY_DNS: "ip:port", comma-separated, 1 to tunneldial.MaxRaceResolvers
 }
 
 // proxySettingsFrom reads and checks the settings. Every refusal names the
@@ -197,20 +198,52 @@ func proxyStartRefusals(s proxySettings, settingsErr error, addrs func(string) (
 	return refusals
 }
 
-// parseProxyDNS is PROXY_DNS as "ip:port": an IP literal (no zone) with an
-// optional port, 53 when it is left out; empty is the provider's default.
+// parseProxyDNS is PROXY_DNS as "ip:port[,ip:port...]": up to
+// tunneldial.MaxRaceResolvers IP literals (no zone), each with an optional
+// port, 53 when it is left out, separated by commas; empty is the provider's
+// default. A resolver listed twice is refused.
 func parseProxyDNS(v, provider string) (string, error) {
 	if v == "" {
 		return defaultProxyDNS[provider], nil
 	}
+	bad := fmt.Errorf("PROXY_DNS must be an IP address, optionally with a port, or up to %d of them separated by commas (192.0.2.53, 192.0.2.53:53,[2001:db8::53]:53)", tunneldial.MaxRaceResolvers)
+	items := strings.Split(v, ",")
+	if len(items) > tunneldial.MaxRaceResolvers {
+		return "", bad
+	}
+	servers := make([]string, 0, len(items))
+	for _, item := range items {
+		server, ok := parseProxyDNSServer(strings.TrimSpace(item))
+		if !ok {
+			return "", bad
+		}
+		if slices.Contains(servers, server) {
+			return "", errors.New("PROXY_DNS lists the same resolver twice")
+		}
+		servers = append(servers, server)
+	}
+	return strings.Join(servers, ","), nil
+}
+
+// parseProxyDNSServer is one PROXY_DNS entry as "ip:port".
+func parseProxyDNSServer(v string) (string, bool) {
 	if ip, err := netip.ParseAddr(v); err == nil && ip.Zone() == "" {
-		return netip.AddrPortFrom(ip.Unmap(), 53).String(), nil
+		return netip.AddrPortFrom(ip.Unmap(), 53).String(), true
 	}
 	ap, err := netip.ParseAddrPort(v)
 	if err != nil || ap.Addr().Zone() != "" || ap.Port() == 0 {
-		return "", errors.New("PROXY_DNS must be an IP address, optionally with a port (192.0.2.53 or 192.0.2.53:53, [2001:db8::53]:53)")
+		return "", false
 	}
-	return netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port()).String(), nil
+	return netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port()).String(), true
+}
+
+// proxyResolver asks every PROXY_DNS resolver at once, each through dialer.
+func proxyResolver(dns string, dialer *tunneldial.Dialer) *tunneldial.Race {
+	race := &tunneldial.Race{}
+	for _, server := range strings.Split(dns, ",") {
+		race.Resolvers = append(race.Resolvers, &tunneldial.Resolver{Dialer: dialer, Server: server})
+	}
+	return race
 }
 
 func orDefault(v, def string) string {
@@ -293,7 +326,7 @@ func runProxy(ctx context.Context, s proxySettings, stderr io.Writer) int {
 		CatalogPath: filepath.Join(applier, "relays.json"),
 		ResultPath:  filepath.Join(applier, "result.json"),
 		Dialer:      dialer,
-		Resolver:    &tunneldial.Resolver{Dialer: dialer, Server: s.DNS},
+		Resolver:    proxyResolver(s.DNS, dialer),
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "molebridge proxy: refusing to start: %v\n", err)
