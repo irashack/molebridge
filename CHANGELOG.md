@@ -6,6 +6,11 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+## 0.14.7 — unreleased
+
+Upgrade from 0.14.6 by moving to the new image;
+what changed is below.
+
 - Security: the NetBird client in the image is now NetBird 0.85.0 (0.82.1
   before), built from the release's source with the Go modules it bundles
   at vulnerable versions raised: `github.com/pion/dtls/v3` 3.1.14,
