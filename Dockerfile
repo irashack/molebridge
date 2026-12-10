@@ -92,7 +92,7 @@ RUN set -eu; \
 
 # Stage 3: molebridge-core. Alpine, the CA bundle and the binary. A NetBird
 # exit started from it refuses at once and names the image with NetBird.
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS core
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS core
 LABEL org.opencontainers.image.title="Molebridge core" \
       org.opencontainers.image.description="Molebridge without NetBird: the tunnel sidecars and the Switchyard panel" \
       org.opencontainers.image.source="https://github.com/irashack/molebridge" \
