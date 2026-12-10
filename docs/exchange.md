@@ -130,7 +130,8 @@ root: as `PANEL_USER`, so it can read the panel's `desired.json`
 The exchange answers an unknown exit and a wrong token alike, with 401. It
 refuses a file over its limit (the status record 16 KiB, the refresh error
 4 KiB, the server list its provider's), invalid UTF-8, duplicate keys or
-anything but a JSON object, and writes what it accepts with mode 0644. Its
+anything but a JSON object, and writes what it accepts with mode 0644. One
+exit may have two uploads in progress; a third answers 429 until one ends. Its
 first log line is `molebridge exchange: molebridge <version>`.
 
 ### 4. The panel
