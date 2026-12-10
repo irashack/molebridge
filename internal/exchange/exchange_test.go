@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -384,5 +385,44 @@ func TestCopyHashSeesAReplacedFileOfTheSameSizeAndTime(t *testing.T) {
 	put(`{"a":2}`)
 	if got := s.copyHash(path); got != Hash([]byte(`{"a":2}`)) {
 		t.Fatalf("a stale hash for a replaced copy: %s", got)
+	}
+}
+
+// TestConcurrentPutsPerExitAreBounded: each PUT buffers its body (up to the
+// catalog's limit), so one exit's token must not hold more than
+// PutsPerExit bodies in memory at once.
+func TestConcurrentPutsPerExitAreBounded(t *testing.T) {
+	r := newRig(t)
+	put := func(body io.Reader) *httptest.ResponseRecorder {
+		hr := httptest.NewRequest("PUT", "/v1/exits/"+testID+"/files/"+FileResult, body)
+		hr.Header.Set("Authorization", "Bearer "+testToken)
+		rec := httptest.NewRecorder()
+		r.server.ServeHTTP(rec, hr)
+		return rec
+	}
+	var writers []*io.PipeWriter
+	done := make(chan int, PutsPerExit)
+	for range PutsPerExit {
+		pr, pw := io.Pipe()
+		writers = append(writers, pw)
+		go func() { done <- put(pr).Code }()
+		if _, err := pw.Write([]byte(`{"schema": 2,`)); err != nil { // the handler is reading this body
+			t.Fatal(err)
+		}
+	}
+	if got := put(strings.NewReader(record)).Code; got != http.StatusTooManyRequests {
+		t.Fatalf("PUT beyond %d at once: status %d, want 429", PutsPerExit, got)
+	}
+	for _, pw := range writers {
+		_, _ = pw.Write([]byte(` "status": "ok", "server": "de-fra-wg-001"}`))
+		_ = pw.Close()
+	}
+	for range PutsPerExit {
+		if code := <-done; code != http.StatusNoContent {
+			t.Fatalf("a slow PUT: status %d", code)
+		}
+	}
+	if got := put(strings.NewReader(record)).Code; got != http.StatusNoContent {
+		t.Fatalf("PUT after the slow ones: status %d", got)
 	}
 }

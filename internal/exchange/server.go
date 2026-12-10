@@ -52,6 +52,8 @@ type Server struct {
 
 	mu    sync.Mutex
 	links map[string]*link
+	// puts counts each exit's uploads in progress (at most PutsPerExit).
+	puts map[string]int
 	// hashes caches each copy's hash by its size and modification time, so the
 	// catalog isn't hashed again every round.
 	hashes map[string]cachedHash
@@ -193,12 +195,23 @@ func (s *Server) serveGet(w http.ResponseWriter, r *http.Request, ex Exit) {
 	_, _ = w.Write(body)
 }
 
+// PutsPerExit is how many uploads one exit may have in progress. Each buffers
+// its body, up to the catalog's limit, so one token cannot hold more than this
+// many bodies in memory at once; the client sends its files one at a time.
+const PutsPerExit = 2
+
 func (s *Server) servePut(w http.ResponseWriter, r *http.Request, ex Exit, name string) {
 	limit, ok := FileLimit(name, ex.Provider)
 	if !ok {
 		reply(w, http.StatusNotFound, "not found")
 		return
 	}
+	if !s.startPut(ex.ID) {
+		w.Header().Set("Retry-After", "5")
+		reply(w, http.StatusTooManyRequests, "too many uploads at once")
+		return
+	}
+	defer s.endPut(ex.ID)
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	var tooLarge *http.MaxBytesError
 	switch {
@@ -324,3 +337,24 @@ const maxCopy = 64 << 20
 
 // LinkLimit bounds exchange.json.
 const LinkLimit = 4096
+
+func (s *Server) startPut(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.puts == nil {
+		s.puts = map[string]int{}
+	}
+	if s.puts[id] >= PutsPerExit {
+		return false
+	}
+	s.puts[id]++
+	return true
+}
+
+func (s *Server) endPut(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.puts[id]--; s.puts[id] <= 0 {
+		delete(s.puts, id)
+	}
+}

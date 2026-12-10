@@ -6,6 +6,11 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+- The exchange takes at most two uploads at a time from one exit and answers
+  a third with 429, so one exit's token cannot make it hold many large bodies
+  in memory at once.
+- Dependencies: `golang.org/x/net` 0.64.0 and `golang.org/x/crypto` 0.60.0.
+
 ## 0.14.7 — 2026-12-09
 
 Upgrade from 0.14.6 by moving to the new image;
