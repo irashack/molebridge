@@ -92,6 +92,8 @@ type relayCacheEntry struct {
 	info   os.FileInfo
 	meta   map[string]any // nil when there was no snapshot
 	relays *providers.Entries
+	// revision names this catalogue's content (catalogueRevision).
+	revision string
 }
 
 // Options are the parts of a Server a test replaces.
@@ -479,9 +481,37 @@ func (s *Server) cachedSnapshotFor(ex Exit, provider string) (map[string]any, *p
 	}
 	relays := providers.SnapshotRelays(snapshot, provider)
 	s.relayMu.Lock()
-	s.relayCache[path] = relayCacheEntry{info, meta, relays}
+	s.relayCache[path] = relayCacheEntry{info, meta, relays, revisionOf(meta, relays)}
 	s.relayMu.Unlock()
 	return meta, relays
+}
+
+// catalogueRevision names the catalogue the page lists for one of the exit's
+// providers, as cachedSnapshotFor reads it: the same text for the same
+// fetched_at and server names, and "" with no catalogue. /api/status gives
+// it, so an open page learns that a list arrived, or changed, after it was
+// rendered and fetches the new one (panel.js refreshList).
+func (s *Server) catalogueRevision(ex Exit, provider string) string {
+	s.cachedSnapshotFor(ex, provider)
+	path, _ := ex.CatalogFiles(provider)
+	s.relayMu.Lock()
+	defer s.relayMu.Unlock()
+	return s.relayCache[path].revision
+}
+
+// revisionOf is an opaque digest of a snapshot's fetched_at and its server
+// names, in order; "" for an empty catalogue.
+func revisionOf(meta map[string]any, relays *providers.Entries) string {
+	if relays.Len() == 0 {
+		return ""
+	}
+	h := sha256.New()
+	fmt.Fprintf(h, "%v\n", meta["fetched_at"])
+	for _, name := range sortedNames(relays) {
+		h.Write([]byte(name))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil)[:8])
 }
 
 // cachedRelays is cachedSnapshot's catalogue.
@@ -935,7 +965,12 @@ func (s *Server) doGET(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if ex, ok := s.requestedExit(w, r, query, session); ok {
-			s.send(w, r, s.jsonReply(s.statusPayload(ex, s.readStatus(ex))))
+			status := s.readStatus(ex)
+			payload := s.statusPayload(ex, status)
+			// The listed catalogue's revision: the page compares it with the
+			// one it was rendered from (data-catalogue).
+			payload = append(payload, validate.Pair{Key: "catalogue", Value: s.catalogueRevision(ex, viewProvider(ex, query, status))})
+			s.send(w, r, s.jsonReply(payload))
 		}
 	case path == "/api/exits":
 		if s.signedOut(w, r, session, true) {

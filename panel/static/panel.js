@@ -191,9 +191,25 @@
     return server ? `${text}: ${providerLabel}, ${server}` : `${text}: ${providerLabel}`;
   }
 
+  // Whether /api/status names another server list than the one the page was
+  // rendered from (its data-catalogue; server.go catalogueRevision). An
+  // answer without a revision, from an older panel, changes nothing.
+  function catalogueChanged(pageRevision, data) {
+    const revision = data && typeof data === 'object' ? data.catalogue : undefined;
+    return isText(revision) && revision !== (pageRevision || '');
+  }
+
+  // The countries open after the list is replaced, by name: the ones the
+  // viewer had open, or on a page that listed nothing before, the ones the
+  // server opened (the current server's). `fresh` is the new list in order,
+  // as { name, open } with the server's choice.
+  function openAfterRefresh(fresh, previousOpen, hadList) {
+    return new Set(fresh.filter((c) => (hadList ? previousOpen.has(c.name) : c.open)).map((c) => c.name));
+  }
+
   // Under Node (panel/js-tests), only the helpers above load.
   if (typeof module === 'object' && module?.exports) {
-    module.exports = { describe, checkText, describeProxy, makePoller, providerLine };
+    module.exports = { describe, checkText, describeProxy, makePoller, providerLine, catalogueChanged, openAfterRefresh };
     return;
   }
 
@@ -225,8 +241,19 @@
     new URLSearchParams(exitId ? { exit: exitId, ...scope, ...params } : { ...scope, ...params });
   const FASTEST_COUNT = embed ? 5 : 8;
   const SAVED_COUNT = embed ? 3 : 5;
-  const chips = Array.from(document.querySelectorAll('.relay'));
-  const chipByHost = new Map(chips.map((c) => [c.dataset.host, c]));
+  // The server list as rendered. refreshList replaces it when the exit's
+  // catalogue changes, and indexList reads it again.
+  let chips = [];
+  let chipByHost = new Map();
+  let countries = [];
+  let regionRows = [];
+  function indexList() {
+    chips = Array.from(document.querySelectorAll('.relay'));
+    chipByHost = new Map(chips.map((c) => [c.dataset.host, c]));
+    countries = Array.from(document.querySelectorAll('.country'));
+    regionRows = chips.filter((c) => c.classList.contains('region'));
+  }
+  indexList();
   const latency = new Map();
   let desired = page.dataset.desired;
   const live = page.querySelector('[data-announce]');
@@ -361,7 +388,12 @@
       if (measured.length === cityChips.length) {
         const rank = (c) => latency.get(c.dataset.host) ?? Infinity;
         const sorted = [...cityChips].sort((a, b) => rank(a) - rank(b));
-        if (sorted.some((c, i) => c !== cityChips[i])) city.querySelector('.relays').append(...sorted);
+        if (sorted.some((c, i) => c !== cityChips[i])) {
+          // Moving a focused server would drop its focus: put it back.
+          const focused = city.contains(document.activeElement) ? document.activeElement : null;
+          city.querySelector('.relays').append(...sorted);
+          focused?.focus({ preventScroll: true });
+        }
       }
     }
     for (const country of document.querySelectorAll('.country')) {
@@ -650,15 +682,20 @@
   }
 
   // Only a person opening a country probes it; the filter opening every
-  // match must not fan out across the whole relay list.
-  for (const details of document.querySelectorAll('.country')) {
-    details.querySelector('summary').addEventListener('click', () => {
-      // Only a country someone opens animates; search opens many at once.
-      details.classList.add('motion-disclosure');
-      if (!details.open) measureCountry(details);
-    });
-    details.addEventListener('toggle', renderCountryFastest);
-  }
+  // match must not fan out across the whole relay list. Delegated, so a
+  // replaced list (refreshList) needs nothing bound again.
+  document.addEventListener('click', (e) => {
+    const summary = e.target instanceof Element ? e.target.closest('.country > summary') : null;
+    if (!summary) return;
+    const details = summary.parentElement;
+    // Only a country someone opens animates; search opens many at once.
+    details.classList.add('motion-disclosure');
+    if (!details.open) measureCountry(details);
+  });
+  // toggle doesn't bubble: listen while it is captured.
+  document.addEventListener('toggle', (e) => {
+    if (e.target instanceof Element && e.target.matches('.country')) renderCountryFastest();
+  }, true);
 
   // One "Fastest" line in an open, fully measured country with a choice to make.
   function renderCountryFastest() {
@@ -693,9 +730,7 @@
   const filter = page.querySelector('[data-filter]');
   if (filter) filter.hidden = false;
   const filterEmpty = page.querySelector('[data-filter-empty]');
-  const countries = Array.from(document.querySelectorAll('.country'));
-  const regionRows = chips.filter((c) => c.classList.contains('region'));
-  const initiallyOpen = new Set(countries.filter((d) => d.open));
+  let initiallyOpen = new Set(countries.filter((d) => d.open));
   const filtersToggle = page.querySelector('[data-filters-toggle]');
   const filtersRow = document.getElementById('relay-filters');
   const attrChips = Array.from(page.querySelectorAll('[data-attr-filter]'));
@@ -1138,6 +1173,9 @@
       location.reload();
       return 0;
     }
+    // A server list that arrived or changed since the page was rendered (the
+    // exit started after it, or downloaded a new one): fetch it in place.
+    if (!configured && catalogueChanged(page.dataset.catalogue, data)) refreshList();
     paintProxy(data.proxy && typeof data.proxy === 'object' ? data.proxy : proxyUnavailable());
     page.dataset.checked = result.checked_at || '';
     paintChecked();
@@ -1179,6 +1217,78 @@
     if (moved) transition(update);
     else update();
     return state === 'applying' ? 2000 : 30000;
+  }
+
+  // -- the server list, replaced when the exit's catalogue changes ------------
+  // The page renders the list it had (empty, if the exit hadn't downloaded
+  // one yet). When /api/status names another, the page fetches itself again
+  // and swaps in the new list, keeping the search text and filters, the
+  // countries the viewer had open and the focused server or country.
+
+  // Where focus was in the list: a server, or a country's summary.
+  function focusKey(el) {
+    const chip = el.closest('.relay');
+    const country = el.closest('.country');
+    if (!chip && !country) return null;
+    return { host: chip?.dataset.host || '', country: country?.dataset.country || '' };
+  }
+
+  function restoreFocus(key) {
+    if (!key) return;
+    const summary = countries.find((d) => d.dataset.country === key.country)?.querySelector('summary');
+    const target = (key.host && chipByHost.get(key.host)) || summary;
+    target?.focus({ preventScroll: true });
+  }
+
+  let refreshing = false;
+  async function refreshList() {
+    const old = page.querySelector('[data-locations]');
+    // An armed switch keeps its list; the next status answer tries again.
+    if (refreshing || !old || (armed && old.contains(armed))) return;
+    refreshing = true;
+    try {
+      const res = await fetch(location.pathname + location.search, { cache: 'no-store' });
+      if (!res.ok) return;
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const freshPage = doc.querySelector('.page');
+      const fresh = doc.querySelector('[data-locations]');
+      // A sign-in page, or another exit's page: not this list.
+      if (!freshPage || !fresh || (freshPage.dataset.exit || '') !== exitId) return;
+      if (armed && old.contains(armed)) return;
+      const hadList = chips.length > 0;
+      const previousOpen = new Set(countries.filter((d) => d.open).map((d) => d.dataset.country));
+      const wasInitial = new Set(Array.from(initiallyOpen, (d) => d.dataset.country));
+      const focused = old.contains(document.activeElement) ? focusKey(document.activeElement) : null;
+      old.replaceWith(document.importNode(fresh, true));
+      for (const selector of ['[data-locations-count]', '[data-relay-list]']) {
+        const here = page.querySelector(selector);
+        const there = doc.querySelector(selector);
+        if (here && there) here.textContent = there.textContent;
+      }
+      page.dataset.catalogue = freshPage.dataset.catalogue || '';
+      indexList();
+      countryMeasured.clear();
+      const open = openAfterRefresh(countries.map((d) => ({ name: d.dataset.country, open: d.open })), previousOpen, hadList);
+      initiallyOpen = new Set(countries.filter((d) => (hadList ? wasInitial.has(d.dataset.country) : d.open)));
+      // The search and filters as they stand; with no search text, the
+      // countries open as the viewer left them.
+      applyFilter();
+      if (!filter || !filter.value.trim()) {
+        for (const d of countries) d.open = open.has(d.dataset.country);
+      }
+      paint();
+      paintPin();
+      if (!foreign) paintCurrent();
+      restoreFocus(focused);
+      // A list that was empty had nothing to time; otherwise only the open
+      // countries need their servers timed.
+      if (![...latency.values()].some((ms) => ms != null)) sweep(false);
+      else for (const d of countries) if (d.open) measureCountry(d);
+    } catch {
+      // The next status answer tries again: data-catalogue is unchanged.
+    } finally {
+      refreshing = false;
+    }
   }
 
   // -- exit tabs: every exit's state, kept current ----------------------------

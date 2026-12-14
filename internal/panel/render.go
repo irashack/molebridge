@@ -954,7 +954,8 @@ func (s *Server) renderIndex(p IndexPage) string {
 		"fChecked", esc(view.CheckedAt), "dtRequested", dtRequested, "relayCount", relayCount,
 		"catalogueAge", catalogueAgeText(p.RelaysData, fetchedAt, s.now()),
 		"serverListUpdate", serverListUpdate[orEmptyString(result["server_list_update"])],
-		"proxy", proxy, "switchingControls", switchingControls, "formClose", formClose)
+		"proxy", proxy, "switchingControls", switchingControls, "formClose", formClose,
+		"catalogue", esc(revisionOf(p.RelaysData, relays)))
 }
 
 func orEmptyString(v any) string {
@@ -1015,12 +1016,12 @@ const switchingControlsTemplate = `<section class="widget" id="saved" hidden>
 
 </div>
 <section class="widget locations-widget">
-  <div class="widget-header"><h2>Locations</h2>«filtersToggle»<span class="subdue small">«locationsCount»</span></div>
+  <div class="widget-header"><h2>Locations</h2>«filtersToggle»<span class="subdue small" data-locations-count>«locationsCount»</span></div>
   <div class="widget-content">«providerSwitch»
     <input type="search" class="search" placeholder="«placeholder»" aria-label="Filter locations" data-filter autocomplete="off" hidden>
     «filtersRow»
-    «errorHTML»
-    «locationsHTML»
+    <div data-locations>«errorHTML»
+    «locationsHTML»</div>
     <p class="empty-state" data-filter-empty role="status" hidden>No matching locations.<br><span class="subdue">Try another name or clear your filters.</span></p>
   </div>
 </section>`
@@ -1046,7 +1047,7 @@ const indexTemplate = `<!DOCTYPE html>
 <script src="/static/panel.js?v=«vJS»" defer></script>
 </head>
 <body class="«bodyClass»">
-<main class="page"«configuredAttr» data-provider="«cssID»"«accent» data-layout="«layout»" data-server-pattern="«pattern»" data-exit="«exitID»" data-kind="«kind»" data-text="«textJSON»" data-switch-timeout="«timeout»" data-checked="«checked»" data-multi="«multi»" data-desired="«desired»" data-request="«request»" data-requested="«requested»" data-actual="«actual»" data-state="«state»"«multiAttrs»>
+<main class="page"«configuredAttr» data-provider="«cssID»"«accent» data-layout="«layout»" data-server-pattern="«pattern»" data-exit="«exitID»" data-kind="«kind»" data-text="«textJSON»" data-switch-timeout="«timeout»" data-checked="«checked»" data-multi="«multi»" data-desired="«desired»" data-request="«request»" data-requested="«requested»" data-actual="«actual»" data-state="«state»" data-catalogue="«catalogue»"«multiAttrs»>
 «heading»
 «tabs»
 «formOpen»
@@ -1082,7 +1083,7 @@ const indexTemplate = `<!DOCTYPE html>
         <dt>Server</dt><dd data-current-details>«detailsCell»</dd>
         <dt>Checked</dt><dd data-f="checked_at">«fChecked»</dd>
         <dt>Requested</dt><dd data-requested-at>«dtRequested»</dd>
-        <dt>Relay list</dt><dd>«relayCount» relays, «catalogueAge»«serverListUpdate»</dd>
+        <dt>Relay list</dt><dd data-relay-list>«relayCount» relays, «catalogueAge»«serverListUpdate»</dd>
       </dl>
     </details>
   </div>

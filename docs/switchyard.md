@@ -165,6 +165,13 @@ can't change it. The page, the tabs and the latency checks keep the copy in
 memory until the exit replaces the file; a switch reads the file itself
 every time.
 
+An open page picks up a list that arrives or changes after it was loaded,
+such as one opened while the exit was still starting: at its next status
+check (every 30 seconds, or as soon as the page is shown again) it fetches
+the new list and puts it in place without reloading. Your search text and
+filters, the countries you had open and the focused server stay as they
+were. While a switch button is armed, the list waits until it isn't.
+
 ## Looks
 
 By default the panel uses Molebridge's navy and cream with system fonts, and
