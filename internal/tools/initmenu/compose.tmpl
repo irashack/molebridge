@@ -1099,8 +1099,9 @@ the shipped files (tools/auto-release.py, PIN_FILES).
       PANEL_ALLOW_ROOT: "${PANEL_ALLOW_ROOT:-}"
       TUNNEL_INTERFACE: "${EXIT_IF:-{{.DefaultProvider}}}"
 {{- if eq .Form "overlay"}}
-      # The exit's NetBird address and a port, for devices on the overlay,
-      # or loopback; anything else is refused.
+      # Loopback, for the containers in the exit's namespace; not the exit's
+      # NetBird address, which the exit never delivers to itself
+      # (docs/proxy.md#where-it-listens). Anything else is refused.
 {{- else}}
       # Loopback, for the containers in this namespace; anything else is
       # refused (there is no NetBird interface here).

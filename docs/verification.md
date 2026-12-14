@@ -497,6 +497,18 @@ exit `ok` and no restart:
   providers: the same checks as the provider's own drill (steps 1 to 5 for
   Mullvad, the list above for PIA and NordVPN).
 
+These drills connect over loopback, which is the only way to reach the proxy
+beside a NetBird exit. To confirm that by hand, from a second NetBird device
+that may reach the exit by the access policy, `curl -sS -m 10 --socks5-hostname
+any:<password>@<exit NetBird address>:1080 https://am.i.mullvad.net/json` must
+time out: like the ping in [the exit's checks](#fail-closed-drills), the
+connection is routed into the tunnel instead of reaching the exit. Then set
+`PROXY_LISTEN` to `<exit NetBird address>:1080` and recreate the proxy: it
+must refuse to start with `PROXY_LISTEN <address> is on wt0, the NetBird
+interface of a NetBird exit, ...`. `internal/contract`'s
+`TestOverlayTrafficNeverReachesTheExitItself` walks the contract's rules for
+the same packet; this check is the live one.
+
 ## Status and recovery
 
 These apply to every way in that writes a status record: the NetBird exit

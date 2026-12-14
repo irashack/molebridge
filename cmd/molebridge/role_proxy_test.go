@@ -509,3 +509,74 @@ func (b *syncBuffer) String() string {
 	defer b.mu.Unlock()
 	return b.buf.String()
 }
+
+// TestProxyRefusesTheNetBirdAddressOfANetBirdExit: a NetBird exit's routing
+// rules never deliver what arrives over NetBird to the exit itself
+// (internal/contract's TestOverlayTrafficNeverReachesTheExitItself), so the
+// proxy refuses to listen on that exit's NetBird interface, where no other
+// device could reach it. Loopback, a native sidecar's exit and a cluster
+// interface that isn't WireGuard are accepted.
+func TestProxyRefusesTheNetBirdAddressOfANetBirdExit(t *testing.T) {
+	dir := t.TempDir()
+	password := filepath.Join(dir, "password")
+	if err := os.WriteFile(password, []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(dir, "state")
+	if err := os.MkdirAll(filepath.Join(state, "applier"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	net0 := filepath.Join(dir, "sys")
+	for name, devtype := range map[string]string{"wt0": "DEVTYPE=wireguard\n", "eth0": ""} {
+		if err := os.MkdirAll(filepath.Join(net0, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		uevent := "INTERFACE=" + name + "\nIFINDEX=3\n" + devtype
+		if err := os.WriteFile(filepath.Join(net0, name, "uevent"), []byte(uevent), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := sysClassNet
+	sysClassNet = net0
+	t.Cleanup(func() { sysClassNet = old })
+	addrs := func(string) ([]net.Addr, error) {
+		return []net.Addr{&net.IPNet{IP: net.ParseIP("192.0.2.10").To4(), Mask: net.CIDRMask(24, 32)}}, nil
+	}
+	refusals := func(kind, iface, listen string) []string {
+		t.Helper()
+		result := `{"schema":3,"kind":"` + kind + `","status":"ok"}`
+		if err := os.WriteFile(filepath.Join(state, "applier", "result.json"), []byte(result), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		env := proxyEnv()
+		env["PROXY_PASSWORD_FILE"] = password
+		env["STATE_DIR"] = state
+		env["OVERLAY_IF"] = iface
+		env["PROXY_LISTEN"] = listen
+		s, err := proxySettingsFrom(env)
+		return proxyStartRefusals(s, err, addrs)
+	}
+	got := refusals("overlay", "wt0", "192.0.2.10:1080")
+	if len(got) != 1 || !strings.HasPrefix(got[0], "PROXY_LISTEN 192.0.2.10:1080 is on wt0, the NetBird interface of a NetBird exit") {
+		t.Fatalf("overlay exit, wt0: got %q", got)
+	}
+	for _, c := range []struct{ kind, iface, listen string }{
+		{"overlay", "wt0", "127.0.0.1:1080"},
+		{"overlay", "eth0", "192.0.2.10:1080"},
+		{"sidecar", "wt0", "192.0.2.10:1080"},
+	} {
+		if got := refusals(c.kind, c.iface, c.listen); len(got) != 0 {
+			t.Errorf("%+v refused: %q", c, got)
+		}
+	}
+	// No record yet: nothing to judge by, nothing refused.
+	if err := os.Remove(filepath.Join(state, "applier", "result.json")); err != nil {
+		t.Fatal(err)
+	}
+	env := proxyEnv()
+	env["PROXY_PASSWORD_FILE"], env["STATE_DIR"], env["PROXY_LISTEN"] = password, state, "192.0.2.10:1080"
+	s, err := proxySettingsFrom(env)
+	if got := proxyStartRefusals(s, err, addrs); len(got) != 0 {
+		t.Errorf("no record: refused %q", got)
+	}
+}
