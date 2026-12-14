@@ -225,9 +225,17 @@
     return out;
   }
 
+  // What a page forgets when the server list is replaced: where servers are
+  // (relayInfo), their times (latency) and the names already looked up. All
+  // of it was the old list's: a server it dropped would stay in Saved and
+  // Fastest, and a list that was timed would not be timed again.
+  function forgetServers(...stores) {
+    for (const store of stores) store.clear();
+  }
+
   // Under Node (panel/js-tests), only the helpers above load.
   if (typeof module === 'object' && module?.exports) {
-    module.exports = { describe, checkText, describeProxy, makePoller, providerLine, catalogueChanged, openAfterRefresh, readServers };
+    module.exports = { describe, checkText, describeProxy, makePoller, providerLine, catalogueChanged, openAfterRefresh, readServers, forgetServers };
     return;
   }
 
@@ -1392,6 +1400,8 @@
       }
       page.dataset.catalogue = freshPage.dataset.catalogue || '';
       page.dataset.places = freshPage.dataset.places || '';
+      forgetServers(relayInfo, latency, lookedUp);
+      for (const el of page.querySelectorAll('[data-current-ms]')) clearMs(el);
       learnPage(freshPage);
       indexList();
       countryMeasured.clear();
@@ -1410,10 +1420,9 @@
       paintPin();
       if (!foreign) paintCurrent();
       restoreFocus(focused);
-      // A list that was empty had nothing to time; otherwise only the open
-      // countries need their servers timed.
-      if (![...latency.values()].some((ms) => ms != null)) sweep(false);
-      else for (const d of countries) if (d.open) openCountry(d);
+      // The new list's places and the saved servers, timed again; the sweep
+      // then times the open countries' servers.
+      sweep(false);
     } catch {
       // The next status answer tries again: data-catalogue is unchanged.
     } finally {
