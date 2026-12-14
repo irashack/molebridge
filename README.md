@@ -36,7 +36,7 @@ verified where your traffic leaves.
 | NetBird exit with gluetun | the same, for FastestVPN, IVPN, Surfshark or Windscribe (or Mullvad, NordVPN) | experimental; run live with NordVPN only | [gluetun as a NetBird exit](docs/gluetun-netbird-exit.md) |
 | Native sidecar | containers that must use the tunnel and nothing else, PIA first, with `port-sync` for qBittorrent | experimental; run live with PIA on Kubernetes only | [native sidecar](docs/native-sidecar.md) |
 | gluetun sidecar | containers behind a gluetun you already run, with Switchyard picking its server | experimental; run live with NordVPN only | [gluetun sidecar](docs/gluetun-sidecar.md) |
-| Proxy | programs that opt in (agents, scrapers, CI jobs), choosing a country, city or server per connection on Mullvad | experimental; drilled live on Mullvad only | [proxy](docs/proxy.md) |
+| Proxy | programs that opt in (agents, scrapers, CI jobs), choosing a country, city or server per connection on Mullvad | experimental; drilled live on Mullvad, PIA, NordVPN and a native sidecar | [proxy](docs/proxy.md) |
 
 The extras: [Switchyard](docs/switchyard.md), the panel;
 [failover](docs/failover.md) to a backup server, off by default; the
