@@ -45,8 +45,8 @@ jobs:
         # `molebridge init` can write.
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # The toolchain the Dockerfile builds with (golang:1.27.4-alpine).
-          go-version: "1.27.4"
+          # The toolchain the Dockerfile builds with (golang:1.27.5-alpine).
+          go-version: "1.27.5"
           cache: false
       - name: Compose files
         # Each form against its own example environment (the native sidecar
@@ -89,8 +89,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # The toolchain the Dockerfile builds with (golang:1.27.4-alpine).
-          go-version: "1.27.4"
+          # The toolchain the Dockerfile builds with (golang:1.27.5-alpine).
+          go-version: "1.27.5"
           cache: false
       - name: Modules and vendor/
         # The module cache matches go.sum, and vendor/ is exactly what
@@ -160,8 +160,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # The toolchain the Dockerfile builds with (golang:1.27.4-alpine).
-          go-version: "1.27.4"
+          # The toolchain the Dockerfile builds with (golang:1.27.5-alpine).
+          go-version: "1.27.5"
           cache: false
       - name: Unit tests under the race detector
         # -short, and the race build itself, draw a tenth of the property
@@ -181,8 +181,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # The toolchain the Dockerfile builds with (golang:1.27.4-alpine).
-          go-version: "1.27.4"
+          # The toolchain the Dockerfile builds with (golang:1.27.5-alpine).
+          go-version: "1.27.5"
           cache: false
       - name: go vet with the rig's tags
         run: go vet -tags drill,systemrig ./internal/exit/
@@ -214,7 +214,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: false
       - name: Build the previous release
         # The newest final tag before HEAD, built from its source with the
