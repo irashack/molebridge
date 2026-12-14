@@ -90,7 +90,10 @@ read-only, in place of the whole `tunnel/wg_confs` directory, so Compose
 refuses to start if one of them is missing. The `.env` holds `PROVIDERS` in
 the order you gave, `PROVIDER` set to the first, `EXIT_IF=vpn`, and PIA's
 port-forwarding settings when `pia` is one of them. The panel gets
-`PROVIDERS` too.
+`PROVIDERS` too. Without `switchyard`, a first provider of `pia` or
+`nordvpn` has nothing to choose its first server, so `init` makes `SERVER`
+(`<provider>/<server>`) required, as for a single PIA or NordVPN exit
+([setup](setup.md#molebridge-init)).
 
 Without `init`, an override for `compose.yaml` sets the same four on the
 `exit` service, and `PROVIDERS` and `PROVIDER` on `switchyard`:

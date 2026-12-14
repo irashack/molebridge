@@ -309,21 +309,38 @@ func (a Answers) planMulti() (Plan, error) {
 // Multi reports whether the plan is a multi-provider exit.
 func (p Plan) Multi() bool { return len(p.Providers) > 1 }
 
+// startProvider is PROVIDER: the provider, or the provider a multi-provider
+// exit's tunnel starts on the first time (its first).
+func (p Plan) startProvider() string {
+	if p.Multi() {
+		return p.Providers[0]
+	}
+	return p.Provider
+}
+
 // NeedsFirstServer reports a headless exit that can't start carrying
 // traffic on its own: PIA and NordVPN pick no server from the tunnel
 // config, and without Switchyard nothing else chooses one, so SERVER must
-// name the first. Mullvad starts on its config's server.
+// name the first. Mullvad starts on its config's server. A multi-provider
+// exit starts on its first provider, so the same holds when that is PIA or
+// NordVPN.
 func (p Plan) NeedsFirstServer() bool {
-	return !p.Multi() && !p.Switchyard && (p.Provider == "pia" || p.Provider == "nordvpn") &&
+	start := p.startProvider()
+	return !p.Switchyard && (start == "pia" || start == "nordvpn") &&
 		(p.Form == FormOverlay || p.Form == FormNativeSidecar)
 }
 
-// firstServerKind is what SERVER names for the provider.
-func firstServerKind(provider string) string {
-	if provider == "pia" {
-		return "a PIA region id"
+// FirstServerKind is what SERVER names on an exit that NeedsFirstServer: on
+// a multi-provider exit, <provider>/<server>.
+func (p Plan) FirstServerKind() string {
+	kind := "a NordVPN server hostname"
+	if p.startProvider() == "pia" {
+		kind = "a PIA region id"
 	}
-	return "a NordVPN server hostname"
+	if p.Multi() {
+		return p.startProvider() + "/ followed by " + kind
+	}
+	return kind
 }
 
 // nextSteps are the lines init prints after writing: the first server of a
@@ -331,7 +348,7 @@ func firstServerKind(provider string) string {
 func (p Plan) nextSteps() []string {
 	var out []string
 	if p.NeedsFirstServer() {
-		out = append(out, fmt.Sprintf("Set SERVER in .env to %s before the first start: without Switchyard nothing else chooses the first server, and Compose refuses to start until it is set.", firstServerKind(p.Provider)))
+		out = append(out, fmt.Sprintf("Set SERVER in .env to %s before the first start: without Switchyard nothing else chooses the first server, and Compose refuses to start until it is set.", p.FirstServerKind()))
 	}
 	if p.Switchyard {
 		order := "Start order: docker compose up -d exit switchyard; choose a server in Switchyard; check that the exit's status is ok (docker compose exec exit molebridge status)"
