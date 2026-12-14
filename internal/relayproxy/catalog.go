@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/irashack/molebridge/internal/jsonfile"
 	"github.com/irashack/molebridge/internal/providers"
@@ -74,12 +73,11 @@ func serverFrom(provider, name string, r *providers.Relay) (server, bool) {
 }
 
 // catalog is the validated snapshot as servers, sorted by name, and the file
-// identity it was read at.
+// identity it was read at (nil info: there was no file).
 type catalog struct {
 	servers []server
 	byName  map[string]int
-	modTime time.Time
-	size    int64
+	info    os.FileInfo
 	loaded  bool
 }
 
@@ -89,7 +87,7 @@ type catalog struct {
 func loadCatalog(path, provider string) catalog {
 	c := catalog{byName: map[string]int{}, loaded: true}
 	if info, err := os.Lstat(path); err == nil {
-		c.modTime, c.size = info.ModTime(), info.Size()
+		c.info = info
 	}
 	entries := providers.SnapshotRelays(providers.ReadSnapshot(path, provider), provider)
 	entries.Each(func(name string, r *providers.Relay) bool {
@@ -109,16 +107,19 @@ func loadCatalog(path, provider string) catalog {
 }
 
 // stale reports whether the file at path is no longer the one c was read
-// from.
+// from. The exit replaces the snapshot by rename, so a new snapshot is a new
+// file even when its size and modification time (kept to the kernel's tick)
+// match the old one's, as the panel's and the exchange's caches check.
 func (c *catalog) stale(path string) bool {
 	if !c.loaded {
 		return true
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
-		return !c.modTime.IsZero() || c.size != 0
+		return c.info != nil
 	}
-	return !info.ModTime().Equal(c.modTime) || info.Size() != c.size
+	return c.info == nil || !os.SameFile(c.info, info) ||
+		!info.ModTime().Equal(c.info.ModTime()) || info.Size() != c.info.Size()
 }
 
 // location is a parsed location: "any", a country ("se"), a city ("se-got")
