@@ -11,6 +11,60 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 Upgrade from 0.14.7 by moving to the new image;
 what changed is below.
 
+- Failover and the network exchange can be turned on from `.env`, as the
+  menu says: `compose.yaml`, `compose.native-sidecar.yaml` and the native
+  single-provider exits `molebridge init` writes now pass `FAILOVER`,
+  `FAILOVER_SERVERS`, `FAILOVER_AFTER`, `FAILOVER_RETURN`, `EXCHANGE_URL` and
+  `EXCHANGE_EXIT_ID` to the exit. Before, a `FAILOVER` set only in `.env` was
+  ignored and failover stayed off. With the proxy and Switchyard chosen
+  together, `init` now also turns on Switchyard's proxy view
+  (`PANEL_PROXY_STATUS` and a read-only mount of `./state/proxy`).
+- `molebridge init`: a PIA or NordVPN exit without Switchyard now requires
+  `SERVER` (Compose refuses to start until `.env` names the first server),
+  instead of starting an exit, and applications that wait for it, that
+  could never choose one. With Switchyard, `init` prints the start order.
+- The proxy no longer reports itself serving while it has no server to send
+  a request through. With the exit's verdict `ok` but no usable server (no
+  Mullvad relay catalogue, no current PIA or NordVPN server, or every known
+  server benched), `proxy.json` says `degraded` with the reason in its
+  message, `molebridge health --proxy` fails and `molebridge status --proxy`
+  exits 1. The record's new `servers.usable` count shows as `usable servers:
+  <n> of <known> known` in `status --proxy` and as "<known> known, <usable>
+  usable, <benched> benched" in Switchyard's proxy view, which shows the
+  degraded state ([proxy status](docs/proxy.md#status)).
+- The proxy beside a NetBird exit is for the exit's own namespace only. The
+  guide said other NetBird devices could use it at the exit's NetBird
+  address, but the exit's routing rules never deliver anything arriving over
+  NetBird to the exit itself, so those connections went into the tunnel and
+  never reached the proxy. The proxy now refuses to start on the NetBird
+  interface of a NetBird exit (`PROXY_LISTEN <address> is on wt0, the NetBird
+  interface of a NetBird exit, ...`), the guide, `init` and the Compose
+  comments say loopback, and a test walks the routing rules for that packet.
+- A native exit checks a tunnel its recovery loop brought up again as soon
+  as the new link has a handshake, instead of at the next periodic check up
+  to 60 seconds later. After a Mullvad or NordVPN tunnel loss, the record's
+  new verification followed traffic by about 53 seconds in 0.14.7's live
+  acceptance. One extra check per bring-up, at most one every 30 seconds
+  ([the tunnel](docs/architecture.md#the-tunnel)); unit-tested with a fake
+  clock, not yet measured live.
+- Switchyard picks up a server list that arrives, or changes, after the page
+  opened: `/api/status` names the listed catalogue (`catalogue`), and the
+  page swaps in the new list in place, keeping the search, the open
+  countries and the focused server. Before, a page opened while the exit was
+  still starting stayed empty until reloaded.
+- Switchyard's first page lists each country as one line and fetches a
+  country's servers when it is opened (`/api/servers`), with a link per
+  country to a page that lists it whole for browsers without JavaScript.
+  With 5,000 NordVPN servers the first page went from about 2 MB to 77 KB.
+- Switchyard: an exit reached through the network exchange now reads
+  "Fastest from the panel's host" instead of `PANEL_HOST_LABEL`. The panel
+  times the servers from its own host, which for such an exit can be another
+  machine, so naming the exit claimed a measurement it didn't make.
+- Docs: the README, menu, Switchyard, configuration and architecture pages,
+  the Compose comments and `init`'s output now say the proxy is drilled live
+  on Mullvad, PIA, NordVPN and a native sidecar, as the acceptance records
+  show; they said Mullvad only. A test holds every such summary to the newest
+  record in docs/testing.md.
 - The exchange takes at most two uploads at a time from one exit and answers
   a third with 429, so one exit's token cannot make it hold many large bodies
   in memory at once.
