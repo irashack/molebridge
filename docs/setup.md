@@ -241,7 +241,10 @@ SERVER is missing a value: set SERVER in .env to the first server: without
 Switchyard nothing else chooses one (docs/setup.md#molebridge-init)`. `init`
 says so after writing: `Set SERVER in .env to a PIA region id before the
 first start: ...`. Mullvad starts on its config's server and needs nothing.
-A multi-provider exit is not covered: choose `switchyard` with it.
+A multi-provider exit starts on its first provider (`PROVIDER`), so the same
+holds when that is PIA or NordVPN: `SERVER` is then `<provider>/<server>`
+(`pia/` followed by a region id), which also holds the exit on that server.
+Choose `switchyard` with it to switch between providers.
 
 **The start order with Switchyard.** `init` prints it: `Start order: docker
 compose up -d exit switchyard; choose a server in Switchyard; check that the

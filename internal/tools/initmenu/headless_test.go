@@ -26,7 +26,11 @@ func TestHeadlessExitNeedsAFirstServer(t *testing.T) {
 		{Answers{"pia", []string{WaySidecar}, []string{ExtraSwitchyard}}, false},
 		{Answers{"nordvpn", []string{WayNetBird}, []string{ExtraSwitchyard}}, false},
 		{Answers{"gluetun-nordvpn", []string{WaySidecar}, nil}, false},
-		{Answers{"pia,nordvpn", []string{WayNetBird}, nil}, false},
+		// A multi-provider exit starts on its first provider.
+		{Answers{"pia,nordvpn", []string{WayNetBird}, nil}, true},
+		{Answers{"nordvpn,mullvad,pia", []string{WayNetBird}, nil}, true},
+		{Answers{"mullvad,pia", []string{WayNetBird}, nil}, false},
+		{Answers{"pia,nordvpn", []string{WayNetBird}, []string{ExtraSwitchyard}}, false},
 	} {
 		name := c.a.Provider + " " + strings.Join(c.a.WaysIn, "+") + " " + strings.Join(c.a.Extras, "+")
 		p, err := c.a.Plan()
@@ -61,6 +65,11 @@ func TestHeadlessExitNeedsAFirstServer(t *testing.T) {
 	code, out, errOut := run(t, "", false, "--out", t.TempDir(), "--answers", path)
 	if code != 0 || !strings.Contains(out, "Set SERVER in .env to a PIA region id before the first start") {
 		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	path = writeAnswers(t, `{"schema":1,"provider":"pia,nordvpn","ways_in":["netbird-exit"],"extras":[]}`)
+	if code, out, _ := run(t, "", false, "--out", t.TempDir(), "--answers", path); code != 0 ||
+		!strings.Contains(out, "Set SERVER in .env to pia/ followed by a PIA region id before the first start") {
+		t.Fatalf("multi-provider: code %d, stdout %q", code, out)
 	}
 	path = writeAnswers(t, `{"schema":1,"provider":"nordvpn","ways_in":["netbird-exit","proxy"],"extras":["switchyard"]}`)
 	if code, out, _ := run(t, "", false, "--out", t.TempDir(), "--answers", path); code != 0 ||
