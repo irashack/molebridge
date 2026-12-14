@@ -65,7 +65,7 @@ The page has three parts:
   ([status reporting](architecture.md#status-reporting)).
 
 - **Fastest from …** lists the lowest-latency places, each with a Switch
-  button.
+  button, timed from the panel's host ([latency](#latency)).
 - **Locations** lists everything the provider offers. Press `/` to search it.
   Mullvad and NordVPN locations are grouped by country, then city, then
   server; NordVPN servers in its virtual locations are marked "virtual". PIA
@@ -133,9 +133,14 @@ Some parts appear only once they're useful:
 
 ## Latency
 
-The numbers are TCP connection times from the exit host to each server's port
-443. That's your host's round trip to the provider, not the latency through
-the tunnel. Nothing is measured unless someone has the page open:
+The numbers are TCP connection times from the panel's host to each server's
+port 443: the panel opens the connections itself, outside any tunnel. With
+the panel beside its exits, that's the exit host's round trip to the
+provider, not the latency through the tunnel. For an exit reached through
+the [network exchange](exchange.md), which can run on another machine, the
+times are still the panel host's, so the heading reads "Fastest from the
+panel's host" there rather than `PANEL_HOST_LABEL`. Nothing is measured
+unless someone has the page open:
 
 - on load, one server per city, plus the current and saved servers;
 - when you open a country, every server in it, up to 128. A larger country

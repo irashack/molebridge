@@ -18,7 +18,9 @@ import (
 // Lazy latency probing, ported from app.py: a TCP handshake round trip to
 // the relay's port 443, which Mullvad relays and PIA's region servers
 // accept; NordVPN's are expected to (untested). A refused connection still
-// times the round trip. No ICMP, so no capabilities are needed.
+// times the round trip. No ICMP, so no capabilities are needed. The probes
+// leave from the panel's own host, which for an exit reached through the
+// network exchange need not be the exit's (render.go networkHostLabel).
 const (
 	probePort     = 443
 	probeTimeout  = 1500 * time.Millisecond

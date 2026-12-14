@@ -151,6 +151,12 @@ request on its own clock:
 Such an exit can't have a proxy view: the exchange does not carry
 `proxy.json` ([the proxy view](switchyard.md#the-proxy-view)).
 
+The panel times the servers itself, from its own host, not from the exit's
+([latency](switchyard.md#latency)). With the exit on another machine those
+times can rank servers differently from what the exit would see, so such an
+exit's page reads "Fastest from the panel's host" instead of
+`PANEL_HOST_LABEL`.
+
 ## The log
 
 On the exit, a failed round is logged when it starts, when the reason

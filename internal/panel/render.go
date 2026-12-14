@@ -862,8 +862,15 @@ func (s *Server) renderIndex(p IndexPage) string {
 		if multiProvider {
 			switcher = providerSwitch(ex, listed, lineProvider, embed)
 		}
+		// Latency is timed from the panel's own host. An exit reached through
+		// the network exchange may be elsewhere, so its heading says where
+		// the times come from instead of naming the exit.
+		hostLabel := s.Settings.HostLabel
+		if ex.Network {
+			hostLabel = networkHostLabel
+		}
 		switchingControls = fill(switchingControlsTemplate, "providerSwitch", switcher,
-			"hostLabel", esc(s.Settings.HostLabel), "filtersToggle", filtersToggle, "locationsCount", locationsCount,
+			"hostLabel", esc(hostLabel), "filtersToggle", filtersToggle, "locationsCount", locationsCount,
 			"placeholder", esc(placeholder), "filtersRow", filtersRow, "errorHTML", errorHTML,
 			"locationsHTML", locationsHTML)
 	}
@@ -987,6 +994,10 @@ func (s *Server) RenderMessage(heading, message string, link *[2]string, embed b
 		"themeColorMeta", s.Settings.themeColorMeta(""), "heading", esc(heading), "title", esc(s.Settings.Title),
 		"vIcon", v["favicon-32.png"], "vFav", v["favicon.svg"], "vCSS", v["panel.css"], "bodyClass", bodyClass, "message", esc(message), "link", linkHTML)
 }
+
+// networkHostLabel ends "Fastest from …" for an exit in PANEL_NETWORK_EXITS,
+// in place of PANEL_HOST_LABEL: the panel, not that exit, times the servers.
+const networkHostLabel = "the panel's host"
 
 const switchingControlsTemplate = `<section class="widget" id="saved" hidden>
   <div class="widget-header"><h2>Saved</h2></div>

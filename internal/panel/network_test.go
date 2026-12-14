@@ -67,3 +67,19 @@ func TestNetworkExitsMustBeConfiguredExits(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// The panel times servers from its own host. For an exit reached through the
+// exchange, which may run elsewhere, the heading says so rather than naming
+// the exit; an exit beside the panel keeps PANEL_HOST_LABEL.
+func TestNetworkExitFastestHeadingNamesThePanelsHost(t *testing.T) {
+	h := newHarness(t, map[string]string{"PANEL_EXITS": "home=mullvad,away=mullvad", "PANEL_NETWORK_EXITS": "away"}, nil)
+	for _, id := range []string{"home", "away"} {
+		mustWrite(t, h.exit(id).ResultPath, schema2(recOpts{}))
+	}
+	away := h.get("/?exit=away", "", nil).Body
+	mustContain(t, away, "<h2>Fastest from the panel&#x27;s host</h2>")
+	if strings.Contains(away, "Fastest from this exit") {
+		t.Error("a network exit's heading names the exit")
+	}
+	mustContain(t, h.get("/?exit=home", "", nil).Body, "<h2>Fastest from this exit</h2>")
+}
