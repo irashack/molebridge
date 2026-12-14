@@ -6,7 +6,7 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
-## 0.14.8 — unreleased
+## 0.14.8 — 2026-12-14
 
 Upgrade from 0.14.7 by moving to the new image;
 what changed is below.
