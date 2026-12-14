@@ -534,7 +534,11 @@ check_init() {
     jq -e --slurpfile s "$work/init-$n-shipped.json" --arg di "$dir" --arg dr "$root" --arg want "$want" --arg multi "$multi" '
       def strip($d): walk(if type == "string" and startswith($d + "/") then .[($d | length):] else . end);
       def unmulti: if $multi == "" then . else
-        .exit |= (del(.environment.PROVIDERS) | .volumes |= map(select(.target | startswith("/config/wg_confs") | not))) |
+        # A multi-provider exit refuses failover and the network exchange,
+        # so init leaves out the settings the single-provider exit passes.
+        .exit |= (del(.environment.PROVIDERS, .environment.FAILOVER, .environment.FAILOVER_SERVERS,
+          .environment.FAILOVER_AFTER, .environment.FAILOVER_RETURN, .environment.EXCHANGE_URL,
+          .environment.EXCHANGE_EXIT_ID) | .volumes |= map(select(.target | startswith("/config/wg_confs") | not))) |
         if has("switchyard") then .switchyard |= del(.environment.PROVIDERS) else . end end;
       # With the proxy beside Switchyard, init turns on the proxy view: its
       # setting and read-only mount are checked below, not in the shipped file.
