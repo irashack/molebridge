@@ -2280,7 +2280,7 @@ applications are given no capabilities, `NET_RAW` included.
 
 **Guarantee:** every connection the proxy opens leaves through the tunnel, or
 fails. It promises nothing about traffic not sent to it. Experimental, and
-drilled live on Mullvad only ([testing](testing.md)). The guide, with every
+drilled live on Mullvad, PIA, NordVPN and a native sidecar ([testing](testing.md)). The guide, with every
 setting, is [the proxy](proxy.md).
 
 `molebridge proxy` (`cmd/molebridge/role_proxy.go`, `internal/proxy`) is one

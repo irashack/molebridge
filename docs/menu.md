@@ -18,7 +18,7 @@ and the promise is the first thing to compare:
 | NetBird exit with gluetun | the same, with gluetun holding the tunnel | the same: Molebridge's routing rules in gluetun's namespace | NordVPN only | `molebridge` and gluetun | [gluetun as a NetBird exit](gluetun-netbird-exit.md) |
 | Native sidecar | containers that share the exit's network namespace | the containers' traffic leaves through the tunnel or not at all, by Molebridge's routing contract and firewall, except the networks you list in `SIDECAR_LAN_CIDRS` | PIA on Kubernetes only | `molebridge-core` | [native sidecar](native-sidecar.md) |
 | gluetun sidecar | containers that share an ordinary gluetun's namespace | gluetun's firewall alone keeps their traffic in the tunnel; Molebridge picks and checks the server | NordVPN only | `molebridge-core` and gluetun | [gluetun sidecar](gluetun-sidecar.md) |
-| Proxy | programs you point at it: SOCKS5 or HTTP `CONNECT` | every connection the proxy opens leaves through the tunnel, or fails; it promises nothing about traffic not sent to it | Mullvad, on a NetBird exit only | `molebridge-core` | [proxy](proxy.md) |
+| Proxy | programs you point at it: SOCKS5 or HTTP `CONNECT` | every connection the proxy opens leaves through the tunnel, or fails; it promises nothing about traffic not sent to it | Mullvad, PIA and NordVPN beside a NetBird exit, and in a native sidecar | `molebridge-core` | [proxy](proxy.md) |
 
 `molebridge init` names these `netbird-exit`, `sidecar` and `proxy`. Your
 provider decides which form of the first two you get: Mullvad, PIA and

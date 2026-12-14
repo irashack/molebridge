@@ -436,7 +436,7 @@ exit in `PANEL_NETWORK_EXITS`, whose files the exchange copies without
 `proxy.json`.
 
 The view's tests use fixture files (`internal/panel/testdata/proxy`); the
-proxy itself is drilled live on Mullvad only ([testing](testing.md)).
+proxy itself is drilled live on Mullvad, PIA, NordVPN and a native sidecar ([testing](testing.md)).
 
 ## Privilege isolation
 
