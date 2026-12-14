@@ -100,6 +100,33 @@ func TestCatalogRereadWhenTheFileChanges(t *testing.T) {
 	}
 }
 
+// A snapshot replaced by rename is read again even when the new file has the
+// old one's size and modification time.
+func TestCatalogRereadWhenReplacedWithTheSameSizeAndTime(t *testing.T) {
+	g := newRig(t, "se-got-wg-001")
+	path := filepath.Join(g.dir, "relays.json")
+	old, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := t.TempDir()
+	fresh := writeSnapshot(t, next, mullvadEntry("se-sto-wg-001", "se-sto"))
+	if err := os.Chtimes(fresh, old.ModTime(), old.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(fresh, path); err != nil {
+		t.Fatal(err)
+	}
+	now, err := os.Lstat(path)
+	if err != nil || now.Size() != old.Size() || !now.ModTime().Equal(old.ModTime()) {
+		t.Fatalf("the replacement differs in size or time: %v", err)
+	}
+	servers := g.relays.Servers()
+	if len(servers) != 1 || servers[0].Server != "se-sto-wg-001" {
+		t.Fatalf("servers after the replacement: %+v", servers)
+	}
+}
+
 func TestParseLocationAndMatching(t *testing.T) {
 	got := server{name: "se-got-wg-001", city: "se-got", country: "se"}
 	sto := server{name: "se-sto-wg-002", city: "se-sto", country: "se"}
