@@ -10,7 +10,9 @@ overlay file that adds it to compose.yaml or compose.native-sidecar.yaml:
 the shipped file is the block as the overlay form renders it. With the
 proxy chosen beside Switchyard (.Proxy, not .Multi), the switchyard blocks
 add PANEL_PROXY_STATUS and a read-only mount of ./state/proxy, which the
-shipped files leave to an override (docs/configuration.md#the-proxy-view). A
+shipped files leave to an override (docs/configuration.md#the-proxy-view).
+A PIA or NordVPN exit without Switchyard (.NeedsFirstServer) requires SERVER,
+since nothing else would choose its first server. A
 multi-provider exit (.Multi, offered only where internal/exit accepts
 PROVIDERS) adds PROVIDERS to overlay/exit and mounts one tunnel config per
 provider in place of the tunnel/wg_confs directory; no shipped file has that
@@ -79,7 +81,13 @@ the shipped files (tools/auto-release.py, PIN_FILES).
       OVERLAY_IF: "${OVERLAY_IF:-wt0}"
       OVERLAY_CIDR: "${OVERLAY_CIDR:?set OVERLAY_CIDR in .env (docs/configuration.md)}"
       OVERLAY6_CIDR: "${OVERLAY6_CIDR:-}"
+{{- if .NeedsFirstServer}}
+      # Required here: without Switchyard nothing else chooses the first
+      # server, and the exit would carry no traffic until one is chosen.
+      SERVER: "${SERVER:?set SERVER in .env to the first server: without Switchyard nothing else chooses one (docs/setup.md#molebridge-init)}"
+{{- else}}
       SERVER: "${SERVER:-}"
+{{- end}}
       # PIA only, off by default; see docs/providers.md#port-forwarding.
       PIA_PORT_FORWARD: "${PIA_PORT_FORWARD:-off}"
       PIA_PORT_FORWARD_TARGET: "${PIA_PORT_FORWARD_TARGET:-}"
@@ -910,7 +918,13 @@ the shipped files (tools/auto-release.py, PIN_FILES).
       # The exit's own lookups, when the namespace's resolvers are reachable
       # only through the tunnel (docs/native-sidecar.md#dns).
       SIDECAR_HOST_RESOLVERS: "${SIDECAR_HOST_RESOLVERS:-}"
+{{- if .NeedsFirstServer}}
+      # Required here: without Switchyard nothing else chooses the first
+      # server, and the exit would carry no traffic until one is chosen.
+      SERVER: "${SERVER:?set SERVER in .env to the first server: without Switchyard nothing else chooses one (docs/setup.md#molebridge-init)}"
+{{- else}}
       SERVER: "${SERVER:-}"
+{{- end}}
       # PIA only, off by default: the forwarded port reaches this namespace;
       # port-sync below tells qBittorrent which one it is.
       PIA_PORT_FORWARD: "${PIA_PORT_FORWARD:-off}"

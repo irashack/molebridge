@@ -525,11 +525,19 @@ core_image=$(jq -c .services.exit.image "$work/nsc.json")
 check_init() {
     n=$1; src=$2; want=$3; dir="$work/init-$n"
     multi=$(sed -n 's/^PROVIDERS=//p' "$dir/.env")
-    docker compose --project-directory "$dir" -f "$dir/compose.yaml" --env-file "$dir/.env" config --format json > "$work/init-$n.json" ||
+    # A headless PIA or NordVPN exit requires SERVER: it must not resolve
+    # without one, and is checked with a placeholder.
+    server=
+    if grep -q 'SERVER:?' "$dir/compose.yaml"; then
+        docker compose --project-directory "$dir" -f "$dir/compose.yaml" --env-file "$dir/.env" config --format json >/dev/null 2>&1 &&
+            fail "init-$n: its compose.yaml resolves without the SERVER its headless exit needs"
+        server=example-server
+    fi
+    env ${server:+SERVER=$server} docker compose --project-directory "$dir" -f "$dir/compose.yaml" --env-file "$dir/.env" config --format json > "$work/init-$n.json" ||
         fail "init-$n: its compose.yaml does not resolve with its .env ($(cat "$work/answers-$n.json"))"
     profiles=$(sed -n 's/^COMPOSE_PROFILES=//p' "$dir/.env")
     case " $want " in *" port-sync "*) profiles="$profiles,port-sync" ;; esac
-    COMPOSE_PROFILES=$profiles docker compose --project-directory "$root" -f "$src" --env-file "$dir/.env" config --format json > "$work/init-$n-shipped.json" ||
+    env COMPOSE_PROFILES="$profiles" ${server:+SERVER=$server} docker compose --project-directory "$root" -f "$src" --env-file "$dir/.env" config --format json > "$work/init-$n-shipped.json" ||
         fail "init-$n: $src does not resolve with init's .env"
     jq -e --slurpfile s "$work/init-$n-shipped.json" --arg di "$dir" --arg dr "$root" --arg want "$want" --arg multi "$multi" '
       def strip($d): walk(if type == "string" and startswith($d + "/") then .[($d | length):] else . end);
