@@ -11,8 +11,8 @@
 
 # Stage 1: the binary. The build runs on the builder's own architecture and
 # cross-compiles for the target, so the arm64 image needs no emulation.
-# golang:1.27.4-alpine, index digest read with `docker buildx imagetools inspect`.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+# golang:1.27.5-alpine, index digest read with `docker buildx imagetools inspect`.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
 ARG TARGETOS=linux
 ARG TARGETARCH
 # The release the binary reports (`molebridge version`, `status`, the first log
@@ -47,8 +47,8 @@ RUN set -eu; \
 # must be in the binary at that version afterwards. Update the version, the
 # hash and the list together: `sh tools/bump-netbird.sh` does, and drops the
 # upgrades a new release already carries.
-# golang:1.27.4-alpine, the same image as stage 1.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS netbird
+# golang:1.27.5-alpine, the same image as stage 1.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS netbird
 ARG TARGETARCH
 ARG NETBIRD_VERSION=0.85.0
 ARG NETBIRD_SOURCE_SHA256=3ba36721ce69ccba261ee0b977eb75e75536328dbfdf2d58c1cc8b1ecc7575f9

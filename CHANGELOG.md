@@ -14,6 +14,9 @@ what changed is below.
 - The exchange takes at most two uploads at a time from one exit and answers
   a third with 429, so one exit's token cannot make it hold many large bodies
   in memory at once.
+- Security: built with Go 1.27.5 (1.27.4 before), which fixes the standard
+  library's `net/http` and HTTP/2 advisories GO-2026-7049, GO-2026-7051 and
+  GO-2026-7052. The NetBird client in the image is compiled with it too.
 - Dependencies: `golang.org/x/net` 0.64.0 and `golang.org/x/crypto` 0.60.0.
 
 ## 0.14.7 — 2026-12-09
