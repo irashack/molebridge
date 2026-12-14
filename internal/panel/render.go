@@ -356,7 +356,11 @@ func countryCities(spec *providers.Provider, relays *providers.Entries, country 
 			if hostname == desiredServer {
 				current = " is-current"
 			}
-			info, _ := relays.Get(hostname)
+			info, found := relays.Get(hostname)
+			if !found {
+				// Not in this catalogue: no chip rather than a nil server.
+				continue
+			}
 			chips.WriteString(`<button type="submit" name="server" value="` + hn + `" class="relay` + current + `" ` +
 				`data-host="` + hn + `" data-city="` + esc(city) + `" data-country="` + esc(country) + `" ` +
 				`data-flag="` + flagEmoji(placeCode(info)) + `"` + relayAttributes(spec, info) +
@@ -728,24 +732,18 @@ func (s *Server) renderIndex(p IndexPage) string {
 	}
 	// listDesired is the requested server as the listed provider's list marks
 	// it: on a multi-provider exit, only in its own provider's list.
-	listDesired := desiredServer
+	listDesired := listedServer(ex, status, listed)
 	currentRelays := relays
 	// lineProvider is the provider the status line names, "" while nothing
 	// says which provider the exit is on.
 	lineProvider := ""
 	if multiProvider {
-		desiredProvider := requestProvider(ex, desired)
-		if desiredProvider == "" {
-			desiredProvider = recordProvider(ex, result)
-		}
 		if isConfigured {
-			desiredProvider = ""
-			if lockProvider, server, ok := verdict.SplitTarget(configured, ex.Providers); ok {
-				desiredProvider, desiredServer = lockProvider, server
+			// A configured server is <provider>/<server>; the page shows
+			// the server part.
+			if _, server, ok := verdict.SplitTarget(configured, ex.Providers); ok {
+				desiredServer = server
 			}
-		}
-		if desiredProvider != listed {
-			listDesired = ""
 		}
 		if p.ShownRelays != nil {
 			currentRelays = p.ShownRelays

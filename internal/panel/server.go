@@ -287,6 +287,34 @@ func requestProvider(ex Exit, desired map[string]any) string {
 	return ""
 }
 
+// listedServer is the server the listed provider's list marks as requested:
+// the configured one, else the panel's request. On a multi-provider exit it
+// is marked only in its own provider's list, and a configured one is
+// <provider>/<server>, so the list compares its server part.
+func listedServer(ex Exit, st ExitStatus, listed string) string {
+	if configured := st.Verdict.ConfiguredServer; configured != "" {
+		if !ex.Multi() {
+			return configured
+		}
+		if provider, server, ok := verdict.SplitTarget(configured, ex.Providers); ok && provider == listed {
+			return server
+		}
+		return ""
+	}
+	server := orEmpty(st.Desired["server"])
+	if !ex.Multi() {
+		return server
+	}
+	provider := requestProvider(ex, st.Desired)
+	if provider == "" {
+		provider = recordProvider(ex, st.Result)
+	}
+	if provider != listed {
+		return ""
+	}
+	return server
+}
+
 // shownProvider is the provider whose server the exit's current view shows:
 // a single-provider exit's own; on a multi-provider exit the configured
 // lock's, else during a switch the request's, else the record's, else the
@@ -458,6 +486,11 @@ func (s *Server) cachedSnapshotFor(ex Exit, provider string) (map[string]any, *p
 	path, _ := ex.CatalogFiles(provider)
 	info, err := os.Stat(path)
 	if err != nil {
+		// No catalogue now: forget the one read before, so its revision
+		// (catalogueRevision) is not reported for a file that is gone.
+		s.relayMu.Lock()
+		delete(s.relayCache, path)
+		s.relayMu.Unlock()
 		return nil, providers.NewEntries()
 	}
 	s.relayMu.Lock()
@@ -1024,23 +1057,18 @@ func (s *Server) handleServers(w http.ResponseWriter, r *http.Request, query map
 	listed := viewProvider(ex, query, status)
 	spec, ok := providers.Lookup(listed)
 	country := first(query, "country")
-	grouped, _ := countryGroups(s.cachedRelaysFor(ex, listed))
+	// One read of the catalogue for the countries and the chips: a file
+	// replaced between two reads would list servers the second lacks.
+	relays := s.cachedRelaysFor(ex, listed)
+	grouped, _ := countryGroups(relays)
 	cities, known := grouped[country]
 	if !ok || !known {
 		s.send(w, r, reply{code: 404, contentType: "application/json", body: []byte(`{"error": "unknown country"}`),
 			headers: [][2]string{{"Cache-Control", "no-store"}}})
 		return
 	}
-	// The requested server is marked as on the page: on a multi-provider
-	// exit, only in its own provider's list.
-	desired := status.Verdict.ConfiguredServer
-	if desired == "" {
-		desired = orEmpty(status.Desired["server"])
-	}
-	if ex.Multi() && requestProvider(ex, status.Desired) != listed {
-		desired = ""
-	}
-	html := countryCities(spec, s.cachedRelaysFor(ex, listed), country, cities, desired)
+	// The requested server is marked as on the page.
+	html := countryCities(spec, relays, country, cities, listedServer(ex, status, listed))
 	s.send(w, r, s.jsonReply(validate.Members("country", country, "html", html)))
 }
 
