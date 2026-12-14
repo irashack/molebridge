@@ -61,6 +61,25 @@ func TestAssessProxyStatuses(t *testing.T) {
 	if v.State != "failed" || v.Label != "listener down" {
 		t.Fatalf("%+v", v)
 	}
+	if v.Known != 512 || v.Usable != 511 {
+		t.Fatalf("a record without servers.usable: known %d, usable %d", v.Known, v.Usable)
+	}
+	v = assessText(t, proxyRecord(`"status": "ok", "message": "Serving."`,
+		`"status": "degraded", "message": "Listening, but no request can be served: the proxy knows no servers."`,
+		`"servers": {"known": 512, "benched": [`, `"servers": {"known": 0, "usable": 0, "benched": [`))
+	if v.State != "degraded" || v.Label != "degraded" || len(v.Reasons) != 1 || v.Reasons[0] != "no-usable-servers" ||
+		v.Known != 0 || v.Usable != 0 {
+		t.Fatalf("%+v", v)
+	}
+	v = assessText(t, proxyRecord(`"known": 512,`, `"known": 512, "usable": 500,`))
+	if v.State != "ok" || v.Usable != 500 {
+		t.Fatalf("%+v", v)
+	}
+	for _, usable := range []string{`513`, `-1`, `"1"`, `null`} {
+		if v := assessText(t, proxyRecord(`"known": 512,`, `"known": 512, "usable": `+usable+`,`)); v.State != "unknown" {
+			t.Fatalf("usable %s: %+v", usable, v)
+		}
+	}
 	// Any provider when the reader names none; nulls where the tunnel is unknown.
 	record := ReadProxy(writeProxy(t, proxyRecord(`"verdict": "ok", "server": "se-got-wg-001", "checked_at": "2026-11-19T17:59:30Z"`,
 		`"verdict": null, "server": null, "checked_at": null`)))

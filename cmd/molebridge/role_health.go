@@ -53,13 +53,19 @@ func healthMain(args []string, env map[string]string, stdout, stderr io.Writer) 
 	return 0
 }
 
-// proxyHealthy judges state/proxy/proxy.json for PROVIDER (any when unset).
+// proxyHealthy judges state/proxy/proxy.json for PROVIDER (any when unset):
+// healthy only while the proxy serves, so a proxy that listens but has no
+// usable server (degraded) is unhealthy.
 func proxyHealthy(env map[string]string, now time.Time) (bool, string) {
 	stateDir := env["STATE_DIR"]
 	if stateDir == "" {
 		stateDir = exit.DefaultStateDir
 	}
 	v := verdict.AssessProxy(verdict.ReadProxy(proxyStatusPath(stateDir)), env["PROVIDER"], now)
+	if v.State == "degraded" && v.Message != nil {
+		// Listening, but every request would fail: the proxy's message says why.
+		return false, "proxy " + v.State + " (" + strings.Join(v.Reasons, ", ") + "): " + *v.Message
+	}
 	if v.State != "ok" {
 		return false, "proxy " + v.State + " (" + strings.Join(v.Reasons, ", ") + ")"
 	}

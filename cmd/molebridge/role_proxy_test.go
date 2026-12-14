@@ -405,11 +405,15 @@ func TestProxyRoleRefusesABadPasswordFile(t *testing.T) {
 
 func writeProxyRecord(t *testing.T, stateDir, status string, at time.Time) {
 	t.Helper()
+	message, servers := "Serving.", `"known": 3, "usable": 2`
+	if status == "degraded" {
+		message, servers = "Listening, but no request can be served: the proxy knows no servers (no relay catalogue, or the exit has no current server).", `"known": 0, "usable": 0`
+	}
 	record := `{"schema": 1, "kind": "proxy", "provider": "mullvad", "guarantee": "opt-in",
-  "status": "` + status + `", "message": "Serving.", "checked_at": "` + validate.FormatTime(at) + `",
+  "status": "` + status + `", "message": "` + message + `", "checked_at": "` + validate.FormatTime(at) + `",
   "listen": "127.0.0.1:1080",
   "tunnel": {"verdict": "ok", "server": "se-got-wg-001", "checked_at": "` + validate.FormatTime(at) + `"},
-  "servers": {"known": 3, "benched": [{"server": "de-fra-wg-003", "until": "` + validate.FormatTime(at.Add(time.Minute)) + `", "reason": "handshake timed out"}]},
+  "servers": {` + servers + `, "benched": [{"server": "de-fra-wg-003", "until": "` + validate.FormatTime(at.Add(time.Minute)) + `", "reason": "handshake timed out"}]},
   "sessions": 2, "connections": {"open": 7, "total": 9, "failed": 1}}`
 	if err := os.MkdirAll(filepath.Join(stateDir, "proxy"), 0o755); err != nil {
 		t.Fatal(err)
@@ -430,13 +434,31 @@ func TestProxyStatusAndHealth(t *testing.T) {
 	}
 	for _, line := range []string{"guarantee: every connection the proxy opens leaves through the tunnel, or fails",
 		"state: ok (serving)", "reasons: none", "message: Serving.", "exit verdict: ok",
-		"benched servers: 1", "sessions: 2", "open connections: 7", "version: "} {
+		"usable servers: 2 of 3 known", "benched servers: 1", "sessions: 2", "open connections: 7", "version: "} {
 		if !strings.Contains(out.String(), line) {
 			t.Errorf("status --proxy lacks %q:\n%s", line, out.String())
 		}
 	}
 	if code := healthMain([]string{"--proxy"}, env, &out, &errOut); code != 0 {
 		t.Fatalf("health --proxy on a fresh ok record: %d", code)
+	}
+	// Listening with no usable server: degraded, and status and health fail.
+	writeProxyRecord(t, dir, "degraded", now.Add(-5*time.Second))
+	out.Reset()
+	if code := statusMain([]string{"--proxy"}, env, nil, func() time.Time { return now }, &out, &errOut); code != 1 {
+		t.Fatalf("status --proxy on a degraded record: %d %q", code, out.String())
+	}
+	for _, line := range []string{"state: degraded (degraded)", "reasons: no-usable-servers",
+		"message: Listening, but no request can be served: the proxy knows no servers (no relay catalogue, or the exit has no current server).",
+		"usable servers: 0 of 0 known"} {
+		if !strings.Contains(out.String(), line) {
+			t.Errorf("status --proxy lacks %q:\n%s", line, out.String())
+		}
+	}
+	out.Reset()
+	if code := healthMain([]string{"--proxy"}, env, &out, &errOut); code != 1 ||
+		!strings.HasPrefix(out.String(), "unhealthy: proxy degraded (no-usable-servers): Listening, but no request can be served: the proxy knows no servers") {
+		t.Fatalf("health --proxy on a degraded record: %d %q", code, out.String())
 	}
 	// Another provider's record, a stale one, a missing one: unknown, 1.
 	out.Reset()

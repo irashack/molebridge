@@ -27,6 +27,7 @@ var proxyFixtures = map[string]struct {
 }{
 	"ok":        {"ok", "serving", []string{}},
 	"refusing":  {"refusing", "refusing", []string{"tunnel-not-ok"}},
+	"degraded":  {"degraded", "degraded", []string{"no-usable-servers"}},
 	"stale":     {"unknown", "status stale", []string{"status-stale"}},
 	"malformed": {"unknown", "invalid status record", []string{"invalid-record"}},
 	"hostile":   {"failed", "listener down", []string{"listener-down"}},
@@ -123,7 +124,7 @@ func TestProxyDetailsComeFromTheValidatedRecord(t *testing.T) {
 	raw, _ := json.Marshal(proxy)
 	want := `{"checked_at":"2026-11-19T18:00:00Z","connections":{"failed":12,"open":7,"total":1204},` +
 		`"guarantee":"opt-in","label":"serving","listen":"127.0.0.1:1080","message":"Serving.","reasons":[],` +
-		`"servers":{"benched":[{"reason":"handshake timed out","server":"de-fra-wg-003","until":"2026-11-19T18:02:00Z"}],"known":512},` +
+		`"servers":{"benched":[{"reason":"handshake timed out","server":"de-fra-wg-003","until":"2026-11-19T18:02:00Z"}],"known":512,"usable":511},` +
 		`"sessions":3,"state":"ok","tunnel":"ok"}`
 	if string(raw) != want {
 		t.Fatalf("proxy\n%s\nwant\n%s", raw, want)
@@ -202,7 +203,7 @@ func TestProxyViewOnThePage(t *testing.T) {
 		`<dd data-proxy-f="listen">127.0.0.1:1080</dd>`,
 		`<dd data-proxy-f="sessions">3</dd>`,
 		`<dd data-proxy-f="connections">7 open, 1204 total, 12 failed</dd>`,
-		`<dd data-proxy-f="servers">512 known, 1 benched</dd>`,
+		`<dd data-proxy-f="servers">512 known, 511 usable, 1 benched</dd>`,
 		`<li><span class="bench-server">de-fra-wg-003</span><span class="bench-until subdue">until 18:02:00 UTC</span><span class="bench-reason">handshake timed out</span></li>`,
 		`data-proxy-note hidden`,
 	} {
@@ -225,6 +226,7 @@ func TestProxyViewOnThePage(t *testing.T) {
 func TestProxyViewStates(t *testing.T) {
 	notes := map[string]string{
 		"refusing":  `<p class="note" data-proxy-note>The exit&#x27;s verdict isn&#x27;t ok, so the proxy refuses new connections.</p>`,
+		"degraded":  `<p class="note note-negative" data-proxy-note>The proxy is listening, but it has no usable server, so every request fails.</p>`,
 		"stale":     `<p class="note note-negative" data-proxy-note>The proxy&#x27;s status is more than 30 seconds old.</p>`,
 		"malformed": `<p class="note note-negative" data-proxy-note>proxy.json is malformed.</p>`,
 		"missing":   `<p class="note note-negative" data-proxy-note>No proxy status yet: proxy.json is missing, or this panel can&#x27;t read it.</p>`,
@@ -238,6 +240,9 @@ func TestProxyViewStates(t *testing.T) {
 			}
 			if !strings.Contains(section, fmt.Sprintf(`<span class="pill pill-%s" data-proxy-pill>%s</span>`, want.state, want.label)) {
 				t.Fatalf("pill: %s", section)
+			}
+			if name == "degraded" && !strings.Contains(section, `<dd data-proxy-f="servers">0 known, 0 usable, 0 benched</dd>`) {
+				t.Fatalf("servers of a degraded proxy:\n%s", section)
 			}
 			if want.state == "unknown" {
 				// Nothing from the file: every detail is unknown, no server is listed.
@@ -312,7 +317,7 @@ func TestProxyViewListsAtMostFiftyBenchedServers(t *testing.T) {
 		t.Fatalf("%d benched servers listed", n)
 	}
 	if !strings.Contains(section, `<p class="subdue small" data-proxy-more>and 3 more</p>`) ||
-		!strings.Contains(section, `512 known, 53 benched`) {
+		!strings.Contains(section, `512 known, 459 usable, 53 benched`) {
 		t.Fatalf("no count of the rest:\n%s", section)
 	}
 }

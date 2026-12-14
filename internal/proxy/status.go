@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -29,18 +30,14 @@ func (s *server) statusRecord(status, message string) (validate.Obj, string) {
 	now := s.cfg.Now()
 	tunnel := s.cfg.Tunnel()
 	servers := s.cfg.Upstream.Servers()
-	var benched []ServerState
-	for _, st := range servers {
-		if st.Benched && st.BenchedUntil.After(now) {
-			benched = append(benched, st)
-		}
-	}
+	benched := benchedNow(servers, now)
+	usable := len(servers) - len(benched)
 	sort.Slice(benched, func(i, j int) bool { return benched[i].Server < benched[j].Server })
 	if len(benched) > maxBenchedListed {
 		benched = benched[:maxBenchedListed]
 	}
 	var sig strings.Builder
-	sig.WriteString(tunnel.Verdict + "\x00" + tunnel.Unreadable)
+	sig.WriteString(status + "\x00" + tunnel.Verdict + "\x00" + tunnel.Unreadable + "\x00" + strconv.Itoa(len(servers)))
 	list := make([]any, 0, len(benched))
 	for _, b := range benched {
 		until := validate.FormatTime(b.BenchedUntil)
@@ -55,7 +52,7 @@ func (s *server) statusRecord(status, message string) (validate.Obj, string) {
 		"listen", s.cfg.Listen,
 		"tunnel", validate.Members("verdict", orNull(tunnel.Verdict), "server", orNull(tunnel.Server),
 			"checked_at", orNull(tunnel.CheckedAt)),
-		"servers", validate.Members("known", len(servers), "benched", list),
+		"servers", validate.Members("known", len(servers), "usable", usable, "benched", list),
 		"sessions", s.sessions.active(),
 		"connections", validate.Members("open", s.open.Load(), "total", s.total.Load(), "failed", s.failed.Load(),
 			"over_client_limit", s.overClient.Load(), "idle_closed", s.idleClosed.Load()),
@@ -65,6 +62,17 @@ func (s *server) statusRecord(status, message string) (validate.Obj, string) {
 			"clients", s.clientsOrNull()),
 	)
 	return record, sig.String()
+}
+
+// benchedNow is the servers whose bench has not run out at now.
+func benchedNow(servers []ServerState, now time.Time) []ServerState {
+	var benched []ServerState
+	for _, st := range servers {
+		if st.Benched && st.BenchedUntil.After(now) {
+			benched = append(benched, st)
+		}
+	}
+	return benched
 }
 
 // clientsOrNull is the number of client addresses with an open connection,
@@ -112,7 +120,10 @@ func shortReason(reason string) string {
 	return reason
 }
 
-// servingStatus is the status while the listener is up.
+// servingStatus is the status while the listener is up: refusing while the
+// exit's verdict isn't ok, degraded while no server can carry a connection
+// (the Upstream knows none, or every one it knows is benched), so that every
+// request would fail, and ok otherwise.
 func (s *server) servingStatus() (string, string) {
 	if t := s.cfg.Tunnel(); t.Verdict != "ok" {
 		v := t.Verdict
@@ -123,6 +134,15 @@ func (s *server) servingStatus() (string, string) {
 			return "refusing", "Refusing new connections: the exit's verdict is " + v + ": " + shortReason(t.Unreadable) + "."
 		}
 		return "refusing", "Refusing new connections: the exit's verdict is " + v + "."
+	}
+	servers := s.cfg.Upstream.Servers()
+	if len(servers) == 0 {
+		return "degraded", "Listening, but no request can be served: the proxy knows no servers (no relay catalogue, or the exit has no current server)."
+	}
+	if benched := len(benchedNow(servers, s.cfg.Now())); benched == 1 && len(servers) == 1 {
+		return "degraded", "Listening, but no request can be served: the only known server is benched."
+	} else if benched == len(servers) {
+		return "degraded", "Listening, but no request can be served: all " + strconv.Itoa(benched) + " known servers are benched."
 	}
 	return "ok", "Serving."
 }

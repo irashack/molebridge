@@ -206,6 +206,8 @@ h1 {
 .pill-unknown { color: var(--color-text-subdue); }
 /* The proxy refusing new connections is it keeping its guarantee: a caution. */
 .pill-refusing { color: var(--color-upcoming); }
+/* The proxy listening with no usable server: every request fails. */
+.pill-degraded { color: var(--color-negative); }
 /* The backend behind a provider, e.g. "via gluetun". */
 .provider-note { font-size: var(--font-size-h6); font-weight: 400; letter-spacing: normal; color: var(--color-text-subdue); }
 /* A connected exit confirmed only by the tunnel checks, not by the provider. */

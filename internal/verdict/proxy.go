@@ -22,20 +22,24 @@ const (
 )
 
 // ProxyStatuses are the proxy's own statuses: serving, refusing new
-// connections because the exit's verdict isn't ok, and the listener down.
-var ProxyStatuses = []string{"ok", "refusing", "failed"}
+// connections because the exit's verdict isn't ok, listening but degraded
+// because no server can carry a connection (none known, or every known one
+// benched), and the listener down.
+var ProxyStatuses = []string{"ok", "refusing", "degraded", "failed"}
 
 // ProxyVerdict is the judgment of a proxy.json.
 type ProxyVerdict struct {
-	State   string // "ok", "refusing", "failed" or "unknown"
+	State   string // "ok", "refusing", "degraded", "failed" or "unknown"
 	Label   string
 	Reasons []string
 	// Message is the proxy's own message, nil for an unknown verdict.
 	Message *string
 	// Tunnel is the exit's verdict as the proxy saw it ("" when unknown).
 	Tunnel string
-	// Benched, Sessions and Open repeat the record's counts.
-	Benched, Sessions, Open int
+	// Known, Usable, Benched, Sessions and Open repeat the record's counts.
+	// Usable is the servers not benched: the record's servers.usable, or
+	// known minus benched for a record from a proxy that wrote none.
+	Known, Usable, Benched, Sessions, Open int
 }
 
 // ReadProxy reads proxy.json at path under the state files' rules (bounded,
@@ -108,12 +112,19 @@ func readProxyRecord(r map[string]any) (ProxyVerdict, bool) {
 	if !ok {
 		return ProxyVerdict{}, false
 	}
-	if _, ok := count(servers["known"]); !ok {
+	known, ok := count(servers["known"])
+	if !ok {
 		return ProxyVerdict{}, false
 	}
 	benched, ok := servers["benched"].([]any)
 	if !ok {
 		return ProxyVerdict{}, false
+	}
+	usable := max(known-len(benched), 0)
+	if raw, present := servers["usable"]; present {
+		if usable, ok = count(raw); !ok || usable > known {
+			return ProxyVerdict{}, false
+		}
 	}
 	for _, entry := range benched {
 		b, ok := object(entry)
@@ -139,13 +150,16 @@ func readProxyRecord(r map[string]any) (ProxyVerdict, bool) {
 		return ProxyVerdict{}, false
 	}
 	v := ProxyVerdict{State: status, Reasons: []string{}, Message: &message, Tunnel: tunnelVerdict,
-		Benched: len(benched), Sessions: sessions, Open: open}
+		Known: known, Usable: usable, Benched: len(benched), Sessions: sessions, Open: open}
 	switch status {
 	case "ok":
 		v.Label = "serving"
 	case "refusing":
 		v.Label = "refusing"
 		v.Reasons = []string{"tunnel-not-ok"}
+	case "degraded":
+		v.Label = "degraded"
+		v.Reasons = []string{"no-usable-servers"}
 	case "failed":
 		v.Label = "listener down"
 		v.Reasons = []string{"listener-down"}
