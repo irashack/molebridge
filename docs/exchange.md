@@ -85,17 +85,20 @@ the exit, whose `EXCHANGE_TOKEN` comes from its environment.
 | `EXCHANGE_CA_FILE` | empty | A PEM file of the authority the exchange's certificate must chain to, instead of the system's. |
 | `EXCHANGE_TLS_NAME` | empty | The name the exchange's certificate must carry, when it isn't the URL's host. |
 
-The bundled Compose files don't pass `EXCHANGE_URL` and its settings; set
-them on the `exit` service in an override (the token already arrives through
-`secrets/applier.env`):
+Set `EXCHANGE_URL` and `EXCHANGE_EXIT_ID` in the exit's `.env`:
+`compose.yaml`, `compose.native-sidecar.yaml` and what `molebridge init` writes
+for a native single-provider exit pass them to the exit, and the token already
+arrives through `secrets/applier.env`:
 
-```yaml
-services:
-  exit:
-    environment:
-      EXCHANGE_URL: https://exchange.example.net:8097
-      EXCHANGE_EXIT_ID: home
+```sh
+EXCHANGE_URL=https://exchange.example.net:8097
+EXCHANGE_EXIT_ID=home
 ```
+
+`EXCHANGE_CA_FILE` and `EXCHANGE_TLS_NAME` aren't passed, since the CA file
+needs a mount too: set them, and mount the file, on the `exit` service in a
+`compose.override.yaml`. So does a Compose file of your own, or one from
+before 0.14.8, for all of these settings.
 
 The exchange client's connections carry the control mark, so they take the
 exit's host path, as the provider downloads do. It gets only its own

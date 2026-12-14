@@ -536,8 +536,12 @@ check_init() {
       def unmulti: if $multi == "" then . else
         .exit |= (del(.environment.PROVIDERS) | .volumes |= map(select(.target | startswith("/config/wg_confs") | not))) |
         if has("switchyard") then .switchyard |= del(.environment.PROVIDERS) else . end end;
+      # With the proxy beside Switchyard, init turns on the proxy view: its
+      # setting and read-only mount are checked below, not in the shipped file.
+      def unview: if (($want | split(" ")) | index("proxy")) and has("switchyard") then
+        .switchyard |= (del(.environment.PANEL_PROXY_STATUS) | .volumes |= map(select(.target != "/state/proxy"))) else . end;
       def norm($d): .services | map_values(del(.build, .profiles)) | strip($d) | unmulti;
-      norm($di) as $i | ($s[0] | norm($dr)) as $sh |
+      (norm($di) | unview) as $i | ($s[0] | norm($dr)) as $sh |
       (($i | keys) == ($want | split(" ") | sort)) and
       ([$i | to_entries[] | select(.key != "proxy") | .value == $sh[.key]] | all)' "$work/init-$n.json" >/dev/null ||
         fail "init-$n: its services are not $want as $src resolves them ($(cat "$work/answers-$n.json"))"
@@ -574,8 +578,16 @@ check_init() {
           .environment.STATE_DIR == "/state" and .environment.PANEL_ALLOW_ROOT == "" and
           .environment.TUNNEL_INTERFACE == $exit.environment.EXIT_IF and .environment.PROVIDER == $exit.environment.PROVIDER and
           pids(128)'
-        ok "init-$n" "only the proxy mounts its state and password" '
-          [.services | to_entries[] | select(.key != "proxy") | .value.volumes[]? | (.source // "") | select(test("secrets/proxy|state/proxy"))] == []'
+        ok "init-$n" "only the proxy mounts its state and password, but for Switchyard's read-only view of proxy.json" '
+          [.services | to_entries[] | select(.key != "proxy") | .key as $k | .value.volumes[]? |
+            select((.source // "") | test("secrets/proxy|state/proxy")) |
+            select(($k == "switchyard" and .target == "/state/proxy" and .read_only == true and (.source | endswith("/state/proxy"))) | not)] == []'
+        case " $want " in *" switchyard "*)
+            ok "init-$n" "Switchyard shows the proxy: PANEL_PROXY_STATUS and proxy.json's directory read-only" '
+              .services.switchyard.environment.PANEL_PROXY_STATUS == "/state/proxy/proxy.json" and
+              ([.services.switchyard.volumes[] | select(.target == "/state/proxy")] | length == 1 and .[0].read_only == true)'
+            ;;
+        esac
         ;;
     esac
     for name in $(grep -E '^[A-Z][A-Z0-9_]*=' "$dir/.env" | cut -d= -f1); do

@@ -106,6 +106,15 @@ services:
       # supervisor stops NetBird, 5 to 30.
       ROUTING_RECONCILE_INTERVAL: "${ROUTING_RECONCILE_INTERVAL:-30}"
       GUARD_GRACE: "${GUARD_GRACE:-30}"
+      # Failover (experimental), off by default: docs/failover.md.
+      FAILOVER: "${FAILOVER:-off}"
+      FAILOVER_SERVERS: "${FAILOVER_SERVERS:-}"
+      FAILOVER_AFTER: "${FAILOVER_AFTER:-300}"
+      FAILOVER_RETURN: "${FAILOVER_RETURN:-auto}"
+      # The network exchange, empty for files only: docs/exchange.md.
+      # EXCHANGE_TOKEN comes from secrets/applier.env.
+      EXCHANGE_URL: "${EXCHANGE_URL:-}"
+      EXCHANGE_EXIT_ID: "${EXCHANGE_EXIT_ID:-}"
       # NetBird, as the old netbird service set it.
       NB_INTERFACE_NAME: "${OVERLAY_IF:-wt0}"
       NB_HOSTNAME: "${NB_HOSTNAME:-molebridge-exit}"
