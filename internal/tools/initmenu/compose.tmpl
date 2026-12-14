@@ -7,7 +7,10 @@ three deliberate differences: port-sync has no profile (it is written only
 when chosen), compose.gluetun.yaml's switchyard is written out instead of
 extending compose.yaml, and the proxy comes from compose.proxy.yaml, the
 overlay file that adds it to compose.yaml or compose.native-sidecar.yaml:
-the shipped file is the block as the overlay form renders it. A
+the shipped file is the block as the overlay form renders it. With the
+proxy chosen beside Switchyard (.Proxy, not .Multi), the switchyard blocks
+add PANEL_PROXY_STATUS and a read-only mount of ./state/proxy, which the
+shipped files leave to an override (docs/configuration.md#the-proxy-view). A
 multi-provider exit (.Multi, offered only where internal/exit accepts
 PROVIDERS) adds PROVIDERS to overlay/exit and mounts one tunnel config per
 provider in place of the tunnel/wg_confs directory; no shipped file has that
@@ -89,6 +92,17 @@ the shipped files (tools/auto-release.py, PIN_FILES).
       # supervisor stops NetBird, 5 to 30.
       ROUTING_RECONCILE_INTERVAL: "${ROUTING_RECONCILE_INTERVAL:-30}"
       GUARD_GRACE: "${GUARD_GRACE:-30}"
+{{- if not .Multi}}
+      # Failover (experimental), off by default: docs/failover.md.
+      FAILOVER: "${FAILOVER:-off}"
+      FAILOVER_SERVERS: "${FAILOVER_SERVERS:-}"
+      FAILOVER_AFTER: "${FAILOVER_AFTER:-300}"
+      FAILOVER_RETURN: "${FAILOVER_RETURN:-auto}"
+      # The network exchange, empty for files only: docs/exchange.md.
+      # EXCHANGE_TOKEN comes from secrets/applier.env.
+      EXCHANGE_URL: "${EXCHANGE_URL:-}"
+      EXCHANGE_EXIT_ID: "${EXCHANGE_EXIT_ID:-}"
+{{- end}}
       # NetBird, as the old netbird service set it.
       NB_INTERFACE_NAME: "${OVERLAY_IF:-wt0}"
       NB_HOSTNAME: "${NB_HOSTNAME:-molebridge-exit}"
@@ -229,6 +243,11 @@ the shipped files (tools/auto-release.py, PIN_FILES).
       PANEL_PUBLIC_URL: "${PANEL_PUBLIC_URL:-}"
       PANEL_ADMIN_GROUPS: "${PANEL_ADMIN_GROUPS:-}"
       PANEL_SESSION_TTL: "${PANEL_SESSION_TTL:-3600}"
+{{- if and .Proxy (not .Multi)}}
+      # init wrote the proxy beside this exit, so Switchyard shows its state
+      # (docs/switchyard.md#the-proxy-view) from the file mounted below.
+      PANEL_PROXY_STATUS: /state/proxy/proxy.json
+{{- end}}
     ports:
       # Loopback only. Publish it through an authenticating proxy, or through
       # a proxy with sign-in (PANEL_OIDC_ISSUER above) turned on.
@@ -239,6 +258,9 @@ the shipped files (tools/auto-release.py, PIN_FILES).
       # start and refuses to run otherwise.
       - ./state/panel:/state/panel
       - ./state/applier:/state/applier:ro
+{{- if and .Proxy (not .Multi)}}
+      - ./state/proxy:/state/proxy:ro
+{{- end}}
     # Its own network: it shares none with the exit.
     networks: [panel]
     healthcheck:
@@ -897,6 +919,15 @@ the shipped files (tools/auto-release.py, PIN_FILES).
       STATE_DIR: /state
       ROUTING_RECONCILE_INTERVAL: "${ROUTING_RECONCILE_INTERVAL:-30}"
       GUARD_GRACE: "${GUARD_GRACE:-30}"
+      # Failover (experimental), off by default: docs/failover.md.
+      FAILOVER: "${FAILOVER:-off}"
+      FAILOVER_SERVERS: "${FAILOVER_SERVERS:-}"
+      FAILOVER_AFTER: "${FAILOVER_AFTER:-300}"
+      FAILOVER_RETURN: "${FAILOVER_RETURN:-auto}"
+      # The network exchange, empty for files only: docs/exchange.md.
+      # EXCHANGE_TOKEN comes from secrets/applier.env.
+      EXCHANGE_URL: "${EXCHANGE_URL:-}"
+      EXCHANGE_EXIT_ID: "${EXCHANGE_EXIT_ID:-}"
     env_file:
       # Optional GATUS_TOKEN for health pushes.
       - path: ./secrets/applier.env
@@ -1045,6 +1076,11 @@ the shipped files (tools/auto-release.py, PIN_FILES).
       PANEL_PUBLIC_URL: "${PANEL_PUBLIC_URL:-}"
       PANEL_ADMIN_GROUPS: "${PANEL_ADMIN_GROUPS:-}"
       PANEL_SESSION_TTL: "${PANEL_SESSION_TTL:-3600}"
+{{- if and .Proxy (not .Multi)}}
+      # init wrote the proxy beside this exit, so Switchyard shows its state
+      # (docs/switchyard.md#the-proxy-view) from the file mounted below.
+      PANEL_PROXY_STATUS: /state/proxy/proxy.json
+{{- end}}
     ports:
       # Loopback only. Publish it through an authenticating proxy, or turn on
       # sign-in (docs/access.md).
@@ -1052,6 +1088,9 @@ the shipped files (tools/auto-release.py, PIN_FILES).
     volumes:
       - ./state/panel:/state/panel
       - ./state/applier:/state/applier:ro
+{{- if and .Proxy (not .Multi)}}
+      - ./state/proxy:/state/proxy:ro
+{{- end}}
     networks: [panel]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]

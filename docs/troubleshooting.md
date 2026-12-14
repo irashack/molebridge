@@ -1338,8 +1338,8 @@ the exit for 15 seconds. Look for `molebridge-exit: exchange: round failed:
 - a timeout or a refused connection means the exit can't reach
   `EXCHANGE_URL`: check the exchange's published port and
   `EXCHANGE_LISTEN`;
-- no such line at all: check that the exit has `EXCHANGE_URL` (the bundled
-  Compose files don't pass it; [the exit](exchange.md#2-the-exit)).
+- no such line at all: check that the exit has `EXCHANGE_URL` (in `.env`, or
+  on the `exit` service of a Compose file of your own; [the exit](exchange.md#2-the-exit)).
 
 Also check that the `exchange` container runs and shares the panel's state
 directory, so the panel sees the `exchange.json` it writes.

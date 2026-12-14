@@ -404,6 +404,7 @@ If the exit has a [proxy](proxy.md) beside it, Switchyard
 can show the proxy's state under the exit, on the full page (not in `/embed`). It
 is off unless you name the proxy's status file in `PANEL_PROXY_STATUS`
 ([configuration](configuration.md#the-proxy-view)) and mount it read-only.
+`molebridge init` does both when you choose the proxy and Switchyard together.
 
 The view states the proxy's guarantee first: **Opt-in: connections sent to the
 proxy leave through the tunnel or fail; nothing else is covered.** Then:

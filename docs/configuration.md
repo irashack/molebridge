@@ -811,10 +811,11 @@ records.
 ### The proxy view
 
 `PANEL_PROXY_STATUS` turns on Switchyard's [proxy view](switchyard.md#the-proxy-view)
-for exits that have a proxy beside them. It is empty by default, and the
-Compose files don't pass it: set it in a `compose.override.yaml` or in the
-environment of a Switchyard you run yourself, and mount the proxy's state
-directory read-only. The proxy writes `proxy.json` in `$STATE_DIR/proxy`, its
+for exits that have a proxy beside them. It is empty by default. `molebridge
+init` sets it, with the mount, when you choose the proxy and Switchyard
+together. The shipped Compose files don't pass it: set it in a
+`compose.override.yaml` or in the environment of a Switchyard you run
+yourself, and mount the proxy's state directory read-only. The proxy writes `proxy.json` in `$STATE_DIR/proxy`, its
 own state directory.
 
 - **One exit:** the absolute path of `proxy.json` inside the panel container,
@@ -947,8 +948,8 @@ Experimental and off by default. What it does, and what has and hasn't been
 tested, is in [failover](failover.md). It works on native exits only. The exit
 refuses to start with it on and `TUNNEL_BACKEND=gluetun` (`FAILOVER needs
 TUNNEL_BACKEND=native: gluetun reconnects by itself`), or with `PROVIDERS`
-set. No Compose file passes these settings from `.env`: set them on the
-`exit` service in a `compose.override.yaml`.
+set. `compose.yaml`, `compose.native-sidecar.yaml` and `init`'s native
+single-provider exits pass them from `.env`.
 
 | Setting | Service | Default | Purpose |
 |---|---|---|---|

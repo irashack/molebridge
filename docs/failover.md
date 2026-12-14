@@ -41,19 +41,19 @@ record's [testing section](design/failover.md).
 
 ## Turn it on
 
-The settings are the exit's. The bundled Compose files don't pass them, so
-set them on the `exit` service in a `compose.override.yaml` (with
-`COMPOSE_FILE` set, add the override to the list):
+The settings are the exit's. Set them in `.env`: `compose.yaml`,
+`compose.native-sidecar.yaml` and what `molebridge init` writes for a native
+single-provider exit pass them to the exit:
 
-```yaml
-services:
-  exit:
-    environment:
-      FAILOVER: same-country      # off, on, same-city, same-country or servers
-      FAILOVER_AFTER: "300"       # seconds, 120 to 3600
-      FAILOVER_RETURN: auto       # auto or manual
-      # FAILOVER_SERVERS: se-got-wg-002,se-sto-wg-001   # with FAILOVER=servers only
+```sh
+FAILOVER=same-country      # off, on, same-city, same-country or servers
+FAILOVER_AFTER=300         # seconds, 120 to 3600
+FAILOVER_RETURN=auto       # auto or manual
+# FAILOVER_SERVERS=se-got-wg-002,se-sto-wg-001   # with FAILOVER=servers only
 ```
+
+A Compose file of your own (or one from before 0.14.8) needs them on the
+`exit` service's `environment`.
 
 Then recreate the exit (`docker compose up -d --force-recreate exit`,
 [recovery](operations.md#recovery)). The panel has no control for any of
