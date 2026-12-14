@@ -176,7 +176,7 @@ description is without them.
   release it describes. Alert on the status record, `/readyz` or the exit
   codes above, not on log text.
 - **The panel's pages and their wording**, `/embed` included, and
-  `/api/exits` and `/api/latency`, which serve the page.
+  `/api/exits`, `/api/latency` and `/api/servers`, which serve the page.
 - **Anything you reach only from inside the code**: Go packages, the
   supervisor's protocol with its worker, the run files, the drills.
 - **Platforms, providers and forms marked experimental.** Their settings and

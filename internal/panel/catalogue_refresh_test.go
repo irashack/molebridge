@@ -61,7 +61,7 @@ func TestStatusNamesTheCatalogueThePageWasRenderedFrom(t *testing.T) {
 	if got := pageRevision(t, page); got != first {
 		t.Fatalf("page revision %q, status %q", got, first)
 	}
-	mustContain(t, page, `data-host="se-sto-wg-001"`, `data-locations-count>1 countries</span>`, `<dd data-relay-list>1 relays, `)
+	mustContain(t, page, `data-country="Sweden"`, `data-locations-count>1 countries</span>`, `<dd data-relay-list>1 relays, `)
 
 	// Polling an unchanged list keeps the name.
 	if again := statusRevision(t, h, "/api/status"); again != first {
@@ -91,7 +91,7 @@ func TestStatusRevisionFollowsTheListedProvider(t *testing.T) {
 	if got := pageRevision(t, p.get("/?exit=both&provider=pia", "", nil).Body); got != pia {
 		t.Fatalf("PIA page revision %q, status %q", got, pia)
 	}
-	if !strings.Contains(p.get("/?exit=both&provider=pia", "", nil).Body, `data-host="ex_example"`) {
+	if !strings.Contains(p.get("/?exit=both&provider=pia", "", nil).Body, `data-host="ex_example"`) { // PIA lists regions whole
 		t.Fatal("PIA list missing")
 	}
 }

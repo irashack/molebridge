@@ -122,7 +122,7 @@ func TestParseExits(t *testing.T) {
 
 func TestEachExitRendersInItsOwnLayoutWithTabs(t *testing.T) {
 	m := newMulti(t)
-	home := m.get("/?exit=home", "", nil).Body
+	home := m.get("/?exit=home&country=Sweden", "", nil).Body
 	mustContain(t, home, `data-layout="tree"`, `value="se-sto-wg-001"`)
 	mustNotContain(t, home, `value="ex_example"`)
 	away := m.get("/?exit=away", "", nil).Body
@@ -359,14 +359,16 @@ func TestPageGroupsServersByCountryAndCityAndLabelsVirtualLocations(t *testing.T
 	result := map[string]any{"checked_at": nowISO(), "status": "ok", "server": "us9001.nordvpn.com", "routing_ok": true,
 		"netbird_native": true, "exit_confirmed": true, "egress_tier": "provider", "provider": "nordvpn",
 		"egress_ip": "198.51.100.11", "egress_city": "Dallas", "egress_country": "United States"}
-	page := h.render(nil, result, nordCatalogue("nordvpn"), nil)
+	page := h.render(nil, result, nordCatalogue("nordvpn"), func(p *IndexPage) { p.Country = "United States" })
 	mustContain(t, page, `data-provider="nordvpn" data-layout="tree"`,
 		`<dt>Egress confirmation</dt><dd data-f="egress_tier">provider-confirmed</dd>`,
 		`<span class="country-name">United States</span>`, "2 countries", `<div class="city-name">Dallas`,
 		`<span class="relay-name" data-arm-text>us9001</span><span class="ms"`,
+		`title="us9001.nordvpn.com · load 12%"`, "Filter country, city or relay")
+	bahamas := h.render(nil, result, nordCatalogue("nordvpn"), func(p *IndexPage) { p.Country = "Bahamas" })
+	mustContain(t, bahamas,
 		`<span class="relay-name" data-arm-text>bs9005</span><span class="badge" title="Virtual location">virtual</span>`,
-		`title="bs9005.nordvpn.com · virtual location · load 12%"`, `title="us9001.nordvpn.com · load 12%"`,
-		"Filter country, city or relay")
+		`title="bs9005.nordvpn.com · virtual location · load 12%"`)
 	mustNotContain(t, page, "data-attr-filter", "Mullvad", "Forwarded port")
 }
 

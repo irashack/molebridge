@@ -72,6 +72,18 @@ The page has three parts:
   shows one flat list of regions, marked PF for port forwarding and "virtual"
   for PIA's virtual locations.
 
+  So that a provider with thousands of servers still loads quickly on a
+  phone, the page first lists each country as one line (its cities and
+  number of servers), and fetches a country's servers when you open it. The
+  current server's country is listed whole and open from the start if it
+  has 128 servers or fewer (on the full page, not in `/embed`). Searching
+  matches countries, cities and the servers' short names (`wg-001`,
+  `us9001`); once a country's servers are in the page, also their full
+  names. When a search matches eight countries or fewer they open, with
+  their servers; with more they stay closed until you open one. Without
+  JavaScript an opened country shows a link, such as "List the 54 servers in
+  Sweden", to a page with that country listed whole.
+
 A switch takes two taps: the first arms the button, and the second confirms
 it within eight seconds. Escape, or moving focus away, cancels. Without
 JavaScript a single tap submits.
@@ -143,7 +155,8 @@ panel's host" there rather than `PANEL_HOST_LABEL`. Nothing is measured
 unless someone has the page open:
 
 - on load, one server per city, plus the current and saved servers;
-- when you open a country, every server in it, up to 128. A larger country
+- when you open a country, once its servers are in the page, every server
+  in it, up to 128. A larger country
   (NordVPN has some) is timed on a sample of 128: the lowest-load servers,
   one city at a time in turn, the same sample every time. The country's
   summary then says how many were timed;

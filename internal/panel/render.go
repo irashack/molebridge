@@ -2,6 +2,7 @@ package panel
 
 import (
 	"fmt"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/irashack/molebridge/internal/panel/pystr"
 	"github.com/irashack/molebridge/internal/providers"
 	"github.com/irashack/molebridge/internal/state"
+	"github.com/irashack/molebridge/internal/validate"
 	"github.com/irashack/molebridge/internal/verdict"
 )
 
@@ -301,11 +303,24 @@ func regionRows(spec *providers.Provider, relays *providers.Entries, desiredServ
 	return `<div class="regions">` + rows.String() + `</div>`
 }
 
-// countryTree is countries, then cities, then relay chips: how Mullvad
-// presents its locations. It returns the HTML and the number of countries.
-func countryTree(spec *providers.Provider, relays *providers.Entries, desiredServer string, embed bool) (string, int) {
-	grouped := map[string]map[string][]string{}
-	codes := map[string]string{}
+// treeOptions say which countries the first page lists whole. Every other
+// country is its summary only: the page script fetches its servers when it
+// is opened (/api/servers), and without the script a link opens the page
+// with that country whole (?country=), so a catalogue of thousands of
+// servers doesn't put thousands of buttons into the first page.
+type treeOptions struct {
+	embed bool
+	// country is the one named with ?country=, listed whole and open.
+	country string
+	// link is the address of the page with one country listed whole.
+	link func(country string) string
+}
+
+// countryGroups is a catalogue by country, then city, each city's servers
+// sorted.
+func countryGroups(relays *providers.Entries) (grouped map[string]map[string][]string, codes map[string]string) {
+	grouped = map[string]map[string][]string{}
+	codes = map[string]string{}
 	for _, hostname := range sortedNames(relays) {
 		info, _ := relays.Get(hostname)
 		if grouped[info.Country] == nil {
@@ -316,83 +331,142 @@ func countryTree(spec *providers.Provider, relays *providers.Entries, desiredSer
 			codes[info.Country] = placeCode(info)
 		}
 	}
-	countryNames := make([]string, 0, len(grouped))
-	for country := range grouped {
-		countryNames = append(countryNames, country)
-	}
-	sort.Strings(countryNames)
+	return grouped, codes
+}
 
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// countryCities is one country's cities and relay chips, the body of its
+// <details>: in the first page for a country listed whole, and the answer
+// of /api/servers?country=.
+func countryCities(spec *providers.Provider, relays *providers.Entries, country string, cities map[string][]string, desiredServer string) string {
+	var cityHTML strings.Builder
+	for _, city := range sortedKeys(cities) {
+		var chips strings.Builder
+		for _, hostname := range cities[city] {
+			hn := esc(hostname)
+			current := ""
+			if hostname == desiredServer {
+				current = " is-current"
+			}
+			info, _ := relays.Get(hostname)
+			chips.WriteString(`<button type="submit" name="server" value="` + hn + `" class="relay` + current + `" ` +
+				`data-host="` + hn + `" data-city="` + esc(city) + `" data-country="` + esc(country) + `" ` +
+				`data-flag="` + flagEmoji(placeCode(info)) + `"` + relayAttributes(spec, info) +
+				relayData(spec, hostname, info) + ` ` +
+				`title="` + esc(relayTitle(spec, hostname, info)) + `">` +
+				`<span class="relay-name" data-arm-text>` + esc(relayLabel(spec, hostname)) + `</span>` +
+				relayBadges(spec, info) + `<span class="ms" data-ms></span></button>`)
+		}
+		cityTerms := append([]string{country, city}, cities[city]...)
+		cityHTML.WriteString(`<div class="city" data-search="` + esc(strings.ToLower(strings.Join(cityTerms, " "))) + `">` +
+			`<div class="city-name">` + esc(city) + `<span class="ms" data-city-ms></span></div>` +
+			`<div class="relays">` + chips.String() + `</div></div>`)
+	}
+	return cityHTML.String()
+}
+
+// countryTree is countries, then cities, then relay chips: how Mullvad
+// presents its locations. It returns the HTML and the number of countries.
+// Only the countries treeOptions names are listed whole; the current
+// server's is one of them, open, when it has at most maxCountryProbes
+// servers (and the page isn't the embed).
+func countryTree(spec *providers.Provider, relays *providers.Entries, desiredServer string, opt treeOptions) (string, int) {
+	grouped, codes := countryGroups(relays)
 	var out strings.Builder
-	for _, country := range countryNames {
+	for index, country := range sortedKeys(grouped) {
 		cities := grouped[country]
-		cityNames := make([]string, 0, len(cities))
+		cityNames := sortedKeys(cities)
 		count := 0
 		isCurrent := false
-		for city, hosts := range cities {
-			cityNames = append(cityNames, city)
-			count += len(hosts)
-			for _, h := range hosts {
+		// What a search matches before the servers are fetched: the
+		// country, its cities and its servers' short names.
+		terms := []string{country}
+		terms = append(terms, cityNames...)
+		// A filter hides a country none of whose servers has the attribute.
+		has := map[string]bool{}
+		for _, city := range cityNames {
+			for _, h := range cities[city] {
+				count++
 				if h == desiredServer {
 					isCurrent = true
 				}
-			}
-		}
-		sort.Strings(cityNames)
-		terms := []string{country}
-		terms = append(terms, cityNames...)
-		for _, city := range cityNames {
-			terms = append(terms, cities[city]...)
-		}
-		var cityHTML strings.Builder
-		for _, city := range cityNames {
-			hosts := append([]string(nil), cities[city]...)
-			sort.Strings(hosts)
-			var chips strings.Builder
-			for _, hostname := range hosts {
-				hn := esc(hostname)
-				current := ""
-				if hostname == desiredServer {
-					current = " is-current"
+				terms = append(terms, relayLabel(spec, h))
+				info, _ := relays.Get(h)
+				for _, f := range spec.Filters {
+					if value, present := info.Flag(f.Attribute); present && value {
+						has[f.Attribute] = true
+					}
 				}
-				info, _ := relays.Get(hostname)
-				chips.WriteString(`<button type="submit" name="server" value="` + hn + `" class="relay` + current + `" ` +
-					`data-host="` + hn + `" data-city="` + esc(city) + `" data-country="` + esc(country) + `" ` +
-					`data-flag="` + flagEmoji(placeCode(info)) + `"` + relayAttributes(spec, info) +
-					relayData(spec, hostname, info) + ` ` +
-					`title="` + esc(relayTitle(spec, hostname, info)) + `">` +
-					`<span class="relay-name" data-arm-text>` + esc(relayLabel(spec, hostname)) + `</span>` +
-					relayBadges(spec, info) + `<span class="ms" data-ms></span></button>`)
 			}
-			cityTerms := append([]string{country, city}, cities[city]...)
-			cityHTML.WriteString(`<div class="city" data-search="` + esc(strings.ToLower(strings.Join(cityTerms, " "))) + `">` +
-				`<div class="city-name">` + esc(city) + `<span class="ms" data-city-ms></span></div>` +
-				`<div class="relays">` + chips.String() + `</div></div>`)
 		}
 		noun := "cities"
 		if len(cities) == 1 {
 			noun = "city"
 		}
 		citiesLabel := fmt.Sprintf("%d %s", len(cities), noun)
-		currentClass, open := "", ""
+		whole := country == opt.country || (isCurrent && !opt.embed && count <= maxCountryProbes)
+		currentClass, open, loaded := "", "", ""
 		if isCurrent {
 			currentClass = " is-current"
-			if !embed {
-				open = " open"
+		}
+		if whole && (country == opt.country || !opt.embed) {
+			open = " open"
+		}
+		id := "country-" + strconv.Itoa(index+1)
+		var body string
+		if whole {
+			loaded = ` data-loaded="1"`
+			body = countryCities(spec, relays, country, cities, desiredServer)
+		} else {
+			body = `<p class="country-more"><a href="` + esc(opt.link(country)) + `#` + id + `">List the ` +
+				strconv.Itoa(count) + ` servers in ` + esc(country) + `</a></p>`
+		}
+		var attrs strings.Builder
+		for _, f := range spec.Filters {
+			if has[f.Attribute] {
+				fmt.Fprintf(&attrs, ` data-%s="1"`, f.Attribute)
 			}
 		}
-		out.WriteString(`<details class="country` + currentClass + `" data-country="` + esc(country) + `" ` +
-			`data-search="` + esc(strings.ToLower(strings.Join(terms, " "))) + `"` + open + `>` +
+		out.WriteString(`<details class="country` + currentClass + `" id="` + id + `" data-country="` + esc(country) + `" ` +
+			`data-search="` + esc(strings.ToLower(strings.Join(terms, " "))) + `"` + attrs.String() + loaded + open + `>` +
 			`<summary><span class="flag">` + flagEmoji(codes[country]) + `</span>` +
 			`<span class="country-name">` + esc(country) + `</span>` +
 			`<span class="subdue country-meta">` + citiesLabel + ` · ` + strconv.Itoa(count) + `</span>` +
 			`<span class="ms" data-country-ms></span></summary>` +
-			`<div class="cities">` + cityHTML.String() + `</div></details>`)
+			`<div class="cities">` + body + `</div></details>`)
 	}
-	body := out.String()
-	if body == "" {
-		body = `<p class="subdue">No relays available.</p>`
+	html := out.String()
+	if html == "" {
+		html = `<p class="subdue">No relays available.</p>`
 	}
-	return `<div class="countries">` + body + `</div>`, len(grouped)
+	return `<div class="countries">` + html + `</div>`, len(grouped)
+}
+
+// serverInfo is what the page script shows for a server outside its chip
+// (Saved, Fastest, the current exit), for a server whose country it hasn't
+// fetched: the page's data-servers and /api/latency's `servers`.
+func serverInfo(spec *providers.Provider, hostname string, info *providers.Relay) validate.Obj {
+	return validate.Members("label", relayLabel(spec, hostname), "details", relayDetails(spec, info),
+		"city", info.City, "country", info.Country, "flag", flagEmoji(placeCode(info)))
+}
+
+// placeCount is the number of distinct places (country and city) in a
+// catalogue: how many rows the Fastest list can have.
+func placeCount(relays *providers.Entries) int {
+	places := map[[2]string]bool{}
+	relays.Each(func(_ string, info *providers.Relay) bool {
+		places[[2]string{info.Country, info.City}] = true
+		return true
+	})
+	return len(places)
 }
 
 // providerCSS is the provider style a page or tab takes: every gluetun entry
@@ -600,6 +674,9 @@ type IndexPage struct {
 	ListedProvider string
 	ShownProvider  string
 	ShownRelays    *providers.Entries
+	// Country is the one ?country= names, listed whole and open: the
+	// script-free way to a country's servers.
+	Country string
 }
 
 // renderIndex is render_index_html: the page for one exit.
@@ -736,7 +813,22 @@ func (s *Server) renderIndex(p IndexPage) string {
 		placeholder = "Filter region or country…"
 	} else {
 		var countryCount int
-		locationsHTML, countryCount = countryTree(spec, relays, listDesired, embed)
+		base := "/"
+		if embed {
+			base = "/embed"
+		}
+		link := func(country string) string {
+			params := url.Values{}
+			if ex.ID != "" {
+				params.Set("exit", ex.ID)
+			}
+			if multiProvider {
+				params.Set("provider", listed)
+			}
+			params.Set("country", country)
+			return base + "?" + params.Encode()
+		}
+		locationsHTML, countryCount = countryTree(spec, relays, listDesired, treeOptions{embed: embed, country: p.Country, link: link})
 		locationsCount = fmt.Sprintf("%d countries", countryCount)
 		placeholder = "Filter country, city or relay…"
 	}
@@ -955,7 +1047,30 @@ func (s *Server) renderIndex(p IndexPage) string {
 		"catalogueAge", catalogueAgeText(p.RelaysData, fetchedAt, s.now()),
 		"serverListUpdate", serverListUpdate[orEmptyString(result["server_list_update"])],
 		"proxy", proxy, "switchingControls", switchingControls, "formClose", formClose,
-		"catalogue", esc(revisionOf(p.RelaysData, relays)))
+		"catalogue", esc(revisionOf(p.RelaysData, relays)),
+		"servers", esc(knownServers(spec, relays, listDesired, resultServer, displayServer)),
+		"places", strconv.Itoa(placeCount(relays)))
+}
+
+// knownServers is the page's data-servers: serverInfo for the requested,
+// current and shown servers that are in the listed catalogue, whose chips
+// may not be in the page.
+func knownServers(spec *providers.Provider, relays *providers.Entries, hosts ...string) string {
+	known := validate.Obj{}
+	seen := map[string]bool{}
+	for _, h := range hosts {
+		info, ok := relays.Get(h)
+		if h == "" || seen[h] || !ok {
+			continue
+		}
+		seen[h] = true
+		known = append(known, validate.Pair{Key: h, Value: serverInfo(spec, h, info)})
+	}
+	raw, err := validate.MarshalJSON(known)
+	if err != nil {
+		return "{}"
+	}
+	return string(raw)
 }
 
 func orEmptyString(v any) string {
@@ -1047,7 +1162,7 @@ const indexTemplate = `<!DOCTYPE html>
 <script src="/static/panel.js?v=«vJS»" defer></script>
 </head>
 <body class="«bodyClass»">
-<main class="page"«configuredAttr» data-provider="«cssID»"«accent» data-layout="«layout»" data-server-pattern="«pattern»" data-exit="«exitID»" data-kind="«kind»" data-text="«textJSON»" data-switch-timeout="«timeout»" data-checked="«checked»" data-multi="«multi»" data-desired="«desired»" data-request="«request»" data-requested="«requested»" data-actual="«actual»" data-state="«state»" data-catalogue="«catalogue»"«multiAttrs»>
+<main class="page"«configuredAttr» data-provider="«cssID»"«accent» data-layout="«layout»" data-server-pattern="«pattern»" data-exit="«exitID»" data-kind="«kind»" data-text="«textJSON»" data-switch-timeout="«timeout»" data-checked="«checked»" data-multi="«multi»" data-desired="«desired»" data-request="«request»" data-requested="«requested»" data-actual="«actual»" data-state="«state»" data-catalogue="«catalogue»" data-servers="«servers»" data-places="«places»"«multiAttrs»>
 «heading»
 «tabs»
 «formOpen»

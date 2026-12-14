@@ -185,9 +185,9 @@ func TestCachedCatalogueFollowsTheFileAndSwitchReadsItFresh(t *testing.T) {
 	h := newSingleHarness(t, nil)
 	ex := h.srv.Single
 	_, nonce, token := h.indexTokens()
-	mustContain(t, h.get("/", "", nil).Body, "se-sto-wg-001")
+	mustContain(t, h.get("/?country=Sweden", "", nil).Body, "se-sto-wg-001")
 	mustWrite(t, ex.RelaysPath, catalogue(relayEntry("se-sto-wg-002", map[string]any{"city": "Stockholm"})))
-	page := h.get("/", "", nil).Body
+	page := h.get("/?country=Sweden", "", nil).Body
 	mustContain(t, page, "se-sto-wg-002")
 	mustNotContain(t, page, "se-sto-wg-001")
 	if _, relays := h.srv.cachedSnapshot(ex); !relays.Has("se-sto-wg-002") || relays.Has("se-sto-wg-001") {
@@ -200,7 +200,7 @@ func TestCachedCatalogueFollowsTheFileAndSwitchReadsItFresh(t *testing.T) {
 	entry.relays = providers.SnapshotRelays(catalogue(relayEntry("se-sto-wg-001", nil)), "mullvad")
 	h.srv.relayCache[ex.RelaysPath] = entry
 	h.srv.relayMu.Unlock()
-	mustContain(t, h.get("/", "", nil).Body, "se-sto-wg-001")
+	mustContain(t, h.get("/?country=Sweden", "", nil).Body, "se-sto-wg-001")
 	a := h.post("/select", [][2]string{{"server", "se-sto-wg-001"}, {"csrf_token", token}}, "csrf_nonce="+nonce, "")
 	if a.Status != 400 || readDesired(ex) != nil {
 		t.Fatalf("status %d, desired %v", a.Status, readDesired(ex))
@@ -496,10 +496,12 @@ func TestRelayAttributesOnlyWhenKnown(t *testing.T) {
 
 	page = h.render(nil, nil, catalogue(
 		relayEntry("se-sto-wg-001", map[string]any{"owned": true, "stboot": false, "provider": "<b>Example Hosting</b>"}),
-		relayEntry("se-sto-wg-002", map[string]any{"owned": "yes"})), nil)
+		relayEntry("se-sto-wg-002", map[string]any{"owned": "yes"})), func(p *IndexPage) { p.Country = "Sweden" })
 	mustContain(t, page, `data-owned="1" data-stboot="0"`, `data-attr-filter="owned"`, "data-filters-toggle",
 		"&lt;b&gt;Example Hosting&lt;/b&gt; · Mullvad-owned")
-	if n := strings.Count(page, "data-owned="); n != 1 {
+	// The chip says it, and the country that some owned server is in.
+	mustContain(t, page, `data-search="sweden stockholm wg-001 wg-002" data-owned="1" data-loaded="1"`)
+	if n := strings.Count(page, "data-owned="); n != 2 {
 		t.Errorf("data-owned appears %d times", n)
 	}
 	// No relay is RAM-only here, so that filter would hide everything.
