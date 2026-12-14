@@ -153,6 +153,8 @@ answers with a JSON object of three members:
   `configured_server`, `next_action` and `next_action_at`. `label` is display
   text, not on the list.
 
+It also carries `catalogue`, which serves the page and is not on the list.
+
 An unknown exit is 404, and with sign-in on, no session is 401 with
 `{"error": "sign in required"}` ([panel endpoints](configuration.md#panel-endpoints)).
 A later release may add reason codes; the existing ones keep their meaning.

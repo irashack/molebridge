@@ -75,12 +75,34 @@ func TestWritePayloads(t *testing.T) {
 				"line", providerLine(label, pv[0], pv[1])))
 		}
 	}
+	// A page opened before the exit's first download, then the list
+	// arriving, polled again unchanged, and replaced by a new download: at
+	// each step, /api/status as it answers and the revision a page rendered
+	// then carries (panel.js catalogueChanged compares the two).
+	ch := newHarness(t, nil, nil)
+	mustWrite(t, ch.srv.Single.ResultPath, schema2(recOpts{}))
+	catalogueSteps := []any{}
+	step := func(name string) {
+		var status any
+		if err := json.Unmarshal([]byte(ch.get("/api/status", "", nil).Body), &status); err != nil {
+			t.Fatal(err)
+		}
+		catalogueSteps = append(catalogueSteps, validate.Members("step", name, "status", status,
+			"page", pageRevision(t, ch.get("/", "", nil).Body)))
+	}
+	step("before-download")
+	mustWrite(t, ch.srv.Single.RelaysPath, catalogue(relayEntry("se-sto-wg-001", nil)))
+	step("arrived")
+	step("unchanged")
+	mustWrite(t, ch.srv.Single.RelaysPath, catalogue(relayEntry("se-sto-wg-001", nil),
+		relayEntry("de-ber-wg-002", map[string]any{"city": "Berlin", "country": "Germany", "location_code": "de-ber"})))
+	step("changed")
 	var wording any
 	if err := json.Unmarshal([]byte(textJSON), &wording); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := validate.MarshalJSON(validate.Members("text", wording, "cases", cases, "proxy_cases", proxyCases,
-		"provider_lines", providerLines))
+		"provider_lines", providerLines, "catalogue_steps", catalogueSteps))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -89,7 +89,8 @@ func TestEveryConsumerShowsTheOneVerdict(t *testing.T) {
 			}
 			// 0.10.0 removed the deprecated `view` and the 0.6 fields derived
 			// into `result`: the record goes out exactly as the exit wrote it.
-			if _, present := payload["view"]; present || len(payload) != 3 {
+			// `catalogue` is the listed catalogue's revision, for the page.
+			if _, present := payload["view"]; present || len(payload) != 4 {
 				t.Fatalf("members = %v", payload)
 			}
 			if result != nil && !reflect.DeepEqual(payload["result"], jsonRoundTrip(t, result)) {
