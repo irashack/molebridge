@@ -2378,7 +2378,8 @@ block; the exit's gates decide.
 
 Latency probes remain unprivileged TCP connects to port 443, cached for 15
 minutes, with bounded concurrency. They run only for open pages and measure the
-host-to-relay path, not end-to-end client latency. One request names at most
+panel host's path to the relay, not end-to-end client latency; for an exit
+reached through the network exchange that host may not be the exit's. One request names at most
 256 servers, a country at most 128 of them (a fixed sample when it has
 more). The panel runs one latency request per exit and four in all, answering
 429 beyond that before it loads anything; no lock is held while probing, and

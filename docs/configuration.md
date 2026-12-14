@@ -72,7 +72,7 @@ they differ the row says so.
 | `PANEL_FRAME_ANCESTORS` | switchyard | empty | Space-separated origins matching `https://[a-z0-9.-]+`: lowercase `https://` and host, with no port, path, trailing slash or wildcard. Example: `https://dashboard.example.net https://home.example.net`. Invalid entries are ignored; no accepted entries means framing is forbidden. |
 | `PANEL_TITLE` | switchyard | `Switchyard` | Page and app name. |
 | `PANEL_SHORT_TITLE` | switchyard | `Switchyard` | Home-screen icon label. |
-| `PANEL_HOST_LABEL` | switchyard | `this exit` (`this gluetun` in `compose.sidecar.yaml`, `this tunnel` in `compose.native-sidecar.yaml`) | Used in "Fastest from …". |
+| `PANEL_HOST_LABEL` | switchyard | `this exit` (`this gluetun` in `compose.sidecar.yaml`, `this tunnel` in `compose.native-sidecar.yaml`) | Used in "Fastest from …". An exit in `PANEL_NETWORK_EXITS` reads "Fastest from the panel's host" instead ([latency](switchyard.md#latency)). |
 | `PANEL_HOME_URL`, `PANEL_HOME_LABEL` | switchyard | empty, `Home` | Optional back link in the page header. |
 | `PANEL_THEME` | switchyard | `auto` | `auto` follows each viewer's light or dark system setting; `dark` or `light` fixes it. Any other value means `auto`. Set `dark` when an always-dark dashboard embeds the panel. |
 | `PANEL_STYLE` | switchyard | `provider` | `provider` uses Molebridge's colors with each provider's as the accent; `dashboard` uses the neutral Catppuccin palette and JetBrains Mono. Any other value means `provider`. Mullvad's tree and PIA's region list keep their layout in either style. |
