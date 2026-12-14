@@ -60,6 +60,20 @@ what changed is below.
   "Fastest from the panel's host" instead of `PANEL_HOST_LABEL`. The panel
   times the servers from its own host, which for such an exit can be another
   machine, so naming the exit claimed a measurement it didn't make.
+- Switchyard keeps a replaced server list apart from the old one. Before, a
+  server the new list dropped stayed in Fastest and Saved (and was refused
+  when switched to), the new list was not timed, a catalogue that
+  disappeared kept being named in `/api/status`, and `/api/servers` could
+  fail if the file was replaced while it answered.
+- `molebridge init`: a multi-provider exit without Switchyard whose first
+  provider is PIA or NordVPN now requires `SERVER` (`<provider>/<server>`),
+  as a single PIA or NordVPN exit does; before, it started with nothing to
+  choose its first server and waited forever.
+- The proxy reads a server list the exit replaced even when the new file
+  has the old one's size and modification time; before, it kept choosing
+  servers the new list had dropped.
+- Switchyard's `/api/servers` marks the server a multi-provider exit's
+  `SERVER=<provider>/<server>` sets in that provider's list.
 - Docs: the README, menu, Switchyard, configuration and architecture pages,
   the Compose comments and `init`'s output now say the proxy is drilled live
   on Mullvad, PIA, NordVPN and a native sidecar, as the acceptance records
