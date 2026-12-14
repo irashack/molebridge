@@ -362,10 +362,28 @@ docker compose exec proxy molebridge status --proxy
 ```
 
 prints the guarantee, `state:` (`ok` serving, `refusing` while the exit's
-verdict isn't `ok`, `failed` when the listener is down, `unknown` for a
-missing, malformed or stale record, over 30 seconds old), its reasons, the
-exit's verdict as the proxy last saw it, the benched servers, the sessions
-and the open connections. It exits 0 only while the proxy serves. The record
+verdict isn't `ok`, `degraded` while the proxy listens but has no usable
+server, `failed` when the listener is down, `unknown` for a missing,
+malformed or stale record, over 30 seconds old), its reasons, the proxy's
+message, the exit's verdict as the proxy last saw it, `usable servers: <n> of
+<known> known` (a usable server is one not benched), the benched servers, the
+sessions and the open connections. It exits 0 only while the proxy serves.
+
+The proxy is `degraded` (reason `no-usable-servers`) when the exit's verdict
+is `ok` but every request would fail, because there is no server to send it
+through. Its message is one of:
+
+- "Listening, but no request can be served: the proxy knows no servers (no
+  relay catalogue, or the exit has no current server)." With Mullvad the
+  exit's relay catalogue (`state/applier/relays.json`) is missing or holds
+  no usable relay; with PIA and NordVPN the exit's `result.json` names no
+  current server.
+- "Listening, but no request can be served: all <n> known servers are
+  benched." or, with one server, "Listening, but no request can be served:
+  the only known server is benched." A bench ends by itself (after a minute
+  at first), and the proxy serves again.
+
+The record's `servers.usable` is the same count. The record
 also carries the connections closed for a client's bound
 (`connections.over_client_limit`) or for being idle (`idle_closed`), and the
 limits in force (`limits`: `max_conns`, `max_conns_per_client`,
@@ -374,7 +392,9 @@ with an open connection while the per-client bound is on).
 
 The container's health check is `molebridge health --proxy`: healthy only
 while `proxy.json` is fresh and says `ok`. A proxy that refuses new
-connections because the exit's tunnel is down is unhealthy. Compose only
+connections because the exit's tunnel is down is unhealthy, and so is a
+degraded one; for that it prints `unhealthy: proxy degraded
+(no-usable-servers): <message> (molebridge <version>)`. Compose only
 marks the container unhealthy; it doesn't restart it. On Kubernetes, use it
 as a `readinessProbe` only, never as a `livenessProbe` or a `startupProbe`:
 those restart the proxy every time the exit's tunnel isn't `ok`, which

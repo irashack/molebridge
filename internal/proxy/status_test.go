@@ -50,7 +50,7 @@ func TestStatusRecordShape(t *testing.T) {
 	want := `{"schema": 1, "kind": "proxy", "provider": "mullvad", "guarantee": "opt-in", ` +
 		`"status": "ok", "message": "Serving.", "checked_at": "2026-11-19T18:00:00Z", "listen": "127.0.0.1:1080", ` +
 		`"tunnel": {"verdict": "ok", "server": "se-got-wg-001", "checked_at": "2026-11-19T17:59:30Z"}, ` +
-		`"servers": {"known": 3, "benched": [{"server": "de-fra-wg-003", "until": "2026-11-19T18:02:00Z", "reason": "handshake timed out"}]}, ` +
+		`"servers": {"known": 3, "usable": 2, "benched": [{"server": "de-fra-wg-003", "until": "2026-11-19T18:02:00Z", "reason": "handshake timed out"}]}, ` +
 		`"sessions": 0, "connections": {"open": 0, "total": 0, "failed": 0, "over_client_limit": 0, "idle_closed": 0}, ` +
 		`"limits": {"max_conns": 512, "max_conns_per_client": null, "idle_timeout_seconds": null, "clients": null}}`
 	if string(raw) != want {
@@ -97,6 +97,58 @@ func TestStatusFollowsTheTunnelAndTheListener(t *testing.T) {
 	if record["message"] != "The listener is down." {
 		t.Fatal(record["message"])
 	}
+}
+
+func TestStatusIsDegradedWhileNoServerCanCarryAConnection(t *testing.T) {
+	r := startRig(t, nil)
+	waitStatus(t, r, "ok", nil)
+	setServers := func(servers ...ServerState) {
+		r.up.mu.Lock()
+		r.up.servers = servers
+		r.up.mu.Unlock()
+		r.srv.kickStatus()
+	}
+	// No servers at all: no relay catalogue, or no current server.
+	setServers()
+	record := waitStatus(t, r, "degraded", nil)
+	if record["message"] != "Listening, but no request can be served: the proxy knows no servers (no relay catalogue, or the exit has no current server)." {
+		t.Fatal(record["message"])
+	}
+	servers := record["servers"].(map[string]any)
+	if known, _ := validate.IsInt(servers["known"]); known != 0 {
+		t.Fatalf("servers %v", servers)
+	}
+	if usable, ok := validate.IsInt(servers["usable"]); !ok || usable != 0 {
+		t.Fatalf("servers %v", servers)
+	}
+	if v := verdict.AssessProxy(record, "mullvad", r.clock.now()); v.Usable != 0 || v.Reasons[0] != "no-usable-servers" {
+		t.Fatalf("%+v", v)
+	}
+	// Every known server benched.
+	until := r.clock.now().Add(time.Minute)
+	setServers(ServerState{Server: "se-got-wg-001", Benched: true, BenchedUntil: until, Reason: "handshake timed out"},
+		ServerState{Server: "se-got-wg-002", Benched: true, BenchedUntil: until, Reason: "connection failed"})
+	record = waitStatus(t, r, "degraded", func(m map[string]any) bool {
+		return m["message"] == "Listening, but no request can be served: all 2 known servers are benched."
+	})
+	if v := verdict.AssessProxy(record, "mullvad", r.clock.now()); v.Known != 2 || v.Usable != 0 || v.Benched != 2 {
+		t.Fatalf("%+v", v)
+	}
+	setServers(ServerState{Server: "se-got-wg-001", Benched: true, BenchedUntil: until, Reason: "handshake timed out"})
+	waitStatus(t, r, "degraded", func(m map[string]any) bool {
+		return m["message"] == "Listening, but no request can be served: the only known server is benched."
+	})
+	// One usable server again: serving.
+	setServers(ServerState{Server: "se-got-wg-001", Benched: true, BenchedUntil: until, Reason: "handshake timed out"},
+		ServerState{Server: "se-got-wg-002"})
+	record = waitStatus(t, r, "ok", nil)
+	if v := verdict.AssessProxy(record, "mullvad", r.clock.now()); v.Known != 2 || v.Usable != 1 {
+		t.Fatalf("%+v", v)
+	}
+	// The exit's verdict comes first.
+	setServers()
+	r.tunnel.Store("failed")
+	waitStatus(t, r, "refusing", nil)
 }
 
 func TestStatusCountsConnections(t *testing.T) {

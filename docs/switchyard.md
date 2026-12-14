@@ -404,13 +404,16 @@ The view states the proxy's guarantee first: **Opt-in: connections sent to the
 proxy leave through the tunnel or fail; nothing else is covered.** Then:
 
 - the proxy's state: **serving**, **refusing** (the exit's verdict isn't ok,
-  so the proxy refuses new connections), **listener down**, or unknown with the
+  so the proxy refuses new connections), **degraded** ("The proxy is
+  listening, but it has no usable server, so every request fails."),
+  **listener down**, or unknown with the
   reason: no status file yet (or one the panel can't read), a status more than 30
   seconds old, a malformed file, another provider's status, or a version this
   panel doesn't read;
 - the address it listens on, its sessions, and its open, total and failed
   connections;
-- how many servers it knows, and the benched ones with when the bench ends
+- how many servers it knows, how many of them are usable (not benched), and
+  the benched ones with when the bench ends
   (UTC) and why. Up to 50 are listed, then "and N more".
 
 While the status is unknown, nothing from the file is shown. The view updates

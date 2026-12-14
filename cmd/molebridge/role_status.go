@@ -113,7 +113,7 @@ func statusMain(args []string, env map[string]string, clock bootclock.Clock, wal
 // verdict.AssessProxy on state/proxy/proxy.json, for PROVIDER when it is
 // set. It reads nothing of the exit's and says nothing about the exit beyond
 // the verdict the proxy last saw. Exit status 0 while the proxy serves, 1
-// otherwise (refusing, failed, or no fresh record).
+// otherwise (refusing, degraded, failed, or no fresh record).
 func proxyStatusMain(env map[string]string, wall func() time.Time, stdout, stderr io.Writer) int {
 	stateDir := env["STATE_DIR"]
 	if stateDir == "" {
@@ -140,6 +140,7 @@ func proxyStatusMain(env map[string]string, wall func() time.Time, stdout, stder
 			tunnel = "unknown"
 		}
 		fmt.Fprintf(stdout, "exit verdict: %s\n", tunnel)
+		fmt.Fprintf(stdout, "usable servers: %d of %d known\n", v.Usable, v.Known)
 		fmt.Fprintf(stdout, "benched servers: %d\n", v.Benched)
 		fmt.Fprintf(stdout, "sessions: %d\n", v.Sessions)
 		fmt.Fprintf(stdout, "open connections: %d\n", v.Open)

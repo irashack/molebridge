@@ -103,7 +103,7 @@
   // /api/status's `proxy`, in the server's words (TEXT.proxy). The server's
   // describeProxy (internal/panel/proxy.go) is the same function. It never
   // touches the exit's own status above.
-  const PROXY_STATES = ['ok', 'refusing', 'failed', 'unknown'];
+  const PROXY_STATES = ['ok', 'refusing', 'degraded', 'failed', 'unknown'];
   const PROXY_BENCH_SHOWN = 50;
   const isCount = (value) => Number.isInteger(value);
 
@@ -132,8 +132,9 @@
         .replace('{total}', String(c.total)).replace('{failed}', String(c.failed));
     }
     const s = p.servers && typeof p.servers === 'object' ? p.servers : null;
-    if (s && isCount(s.known) && Array.isArray(s.benched)) {
-      view.fields.servers = P.servers.replace('{known}', String(s.known)).replace('{benched}', String(s.benched.length));
+    if (s && isCount(s.known) && isCount(s.usable) && Array.isArray(s.benched)) {
+      view.fields.servers = P.servers.replace('{known}', String(s.known)).replace('{usable}', String(s.usable))
+        .replace('{benched}', String(s.benched.length));
       for (const entry of s.benched.slice(0, PROXY_BENCH_SHOWN)) {
         const b = entry && typeof entry === 'object' ? entry : {};
         const until = isText(b.until) ? b.until : '';

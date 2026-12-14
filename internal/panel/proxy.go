@@ -19,7 +19,7 @@ import (
 const proxyBenchShown = 50
 
 // proxyStates are the states the proxy view shows.
-var proxyStates = []string{"ok", "refusing", "failed", "unknown"}
+var proxyStates = []string{"ok", "refusing", "degraded", "failed", "unknown"}
 
 // proxyPayload is /api/status's `proxy`: the proxy's verdict and, only once
 // AssessProxy has validated the record, the record's details. Nothing of an
@@ -52,7 +52,7 @@ func (s *Server) proxyPayload(ex Exit) validate.Obj {
 			b, _ := entry.(map[string]any)
 			benched = append(benched, validate.Members("server", b["server"], "until", b["until"], "reason", b["reason"]))
 		}
-		servers = validate.Members("known", proxyCount(known["known"]), "benched", benched)
+		servers = validate.Members("known", proxyCount(known["known"]), "usable", v.Usable, "benched", benched)
 	}
 	// The guarantee is the proxy role's, not the file's: it holds whatever
 	// the file says, and is stated even while the status is unknown.
@@ -142,10 +142,11 @@ func describeProxy(p map[string]any) ProxyView {
 	}
 	if s, ok := p["servers"].(map[string]any); ok {
 		known, okKnown := validate.IsInt(s["known"])
+		usable, okUsable := validate.IsInt(s["usable"])
 		list, okList := s["benched"].([]any)
-		if okKnown && okList {
+		if okKnown && okUsable && okList {
 			view.Servers = strings.NewReplacer("{known}", strconv.FormatInt(known, 10),
-				"{benched}", strconv.Itoa(len(list))).Replace(w.Servers)
+				"{usable}", strconv.FormatInt(usable, 10), "{benched}", strconv.Itoa(len(list))).Replace(w.Servers)
 			for i, entry := range list {
 				if i == proxyBenchShown {
 					view.More = strings.ReplaceAll(w.More, "{n}", strconv.Itoa(len(list)-proxyBenchShown))

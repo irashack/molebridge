@@ -148,7 +148,8 @@ type rig struct {
 // startRig runs a proxy on an ephemeral loopback port with a fake upstream.
 func startRig(t *testing.T, edit func(*Config)) *rig {
 	t.Helper()
-	r := &rig{up: &fakeUpstream{echo: echoServer(t)}, clock: &fakeClock{t: time.Date(2026, 11, 19, 18, 0, 0, 0, time.UTC)}}
+	// One server the Upstream knows, so that the proxy can serve.
+	r := &rig{up: &fakeUpstream{echo: echoServer(t), servers: []ServerState{{Server: "se-got-wg-001"}}}, clock: &fakeClock{t: time.Date(2026, 11, 19, 18, 0, 0, 0, time.UTC)}}
 	r.tunnel.Store("ok")
 	r.status = filepath.Join(t.TempDir(), "proxy.json")
 	cfg := Config{

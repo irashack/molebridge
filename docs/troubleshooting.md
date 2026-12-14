@@ -1213,6 +1213,19 @@ fix the exit first: run `docker compose exec exit molebridge status`, and
 look up its reasons in the sections above. The proxy serves again by itself
 once the exit is `ok`.
 
+**`molebridge status --proxy` says `degraded`, and the container is
+unhealthy.** The exit's verdict is `ok`, but the proxy has no usable
+server, so every request fails (a client sees a SOCKS5 failure reply or an
+HTTP 502). `usable servers:` is `0`. If the message is "Listening, but no
+request can be served: the proxy knows no servers (no relay catalogue, or the
+exit has no current server).", check with Mullvad that the exit has fetched
+its relay catalogue, `state/applier/relays.json` in the state directory the
+proxy shares with the exit, and with PIA or NordVPN that the exit's
+`molebridge status` names a server. If every known server is benched, the
+benches end by themselves; the reasons are under `servers.benched` in
+`state/proxy/proxy.json`, and in Switchyard's
+[proxy view](switchyard.md#the-proxy-view).
+
 ## Failover
 
 [Failover](failover.md) is experimental and off by default; these apply only

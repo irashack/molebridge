@@ -11,7 +11,7 @@ const { describeProxy } = require('../static/panel.js');
 const { text: TEXT, proxy_cases: cases } = serverPayloads();
 
 test('the browser describes every proxy case exactly as the server does', () => {
-  assert.ok(Object.keys(cases).length >= 6);
+  assert.ok(Object.keys(cases).length >= 7);
   for (const [name, { payload, describe: server }] of Object.entries(cases)) {
     assert.deepEqual(describeProxy(payload, TEXT), server, name);
   }
@@ -32,6 +32,10 @@ test('the guarantee comes with every state, and unknown shows nothing of the fil
   assert.deepEqual(ok.benched, [{ server: 'de-fra-wg-003', until: 'until 18:02:00 UTC', reason: 'handshake timed out' }]);
   assert.equal(describeProxy(cases.refusing.payload, TEXT).note,
     "The exit's verdict isn't ok, so the proxy refuses new connections.");
+  const degraded = describeProxy(cases.degraded.payload, TEXT);
+  assert.equal(degraded.state, 'degraded');
+  assert.equal(degraded.note, 'The proxy is listening, but it has no usable server, so every request fails.');
+  assert.equal(degraded.fields.servers, '0 known, 0 usable, 0 benched');
 });
 
 test('the stand-in for an unreachable panel, and junk, read as unknown', () => {
@@ -48,8 +52,8 @@ test('the stand-in for an unreachable panel, and junk, read as unknown', () => {
 
 test('a long bench list shows fifty and counts the rest', () => {
   const benched = Array.from({ length: 53 }, (_, i) => ({ server: `s${i}`, until: '2026-11-19T18:02:00Z', reason: 'r' }));
-  const view = describeProxy({ ...cases.ok.payload, servers: { known: 512, benched } }, TEXT);
+  const view = describeProxy({ ...cases.ok.payload, servers: { known: 512, usable: 459, benched } }, TEXT);
   assert.equal(view.benched.length, 50);
   assert.equal(view.more, 'and 3 more');
-  assert.equal(view.fields.servers, '512 known, 53 benched');
+  assert.equal(view.fields.servers, '512 known, 459 usable, 53 benched');
 });
