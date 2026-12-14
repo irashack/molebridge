@@ -309,6 +309,40 @@ func (a Answers) planMulti() (Plan, error) {
 // Multi reports whether the plan is a multi-provider exit.
 func (p Plan) Multi() bool { return len(p.Providers) > 1 }
 
+// NeedsFirstServer reports a headless exit that can't start carrying
+// traffic on its own: PIA and NordVPN pick no server from the tunnel
+// config, and without Switchyard nothing else chooses one, so SERVER must
+// name the first. Mullvad starts on its config's server.
+func (p Plan) NeedsFirstServer() bool {
+	return !p.Multi() && !p.Switchyard && (p.Provider == "pia" || p.Provider == "nordvpn") &&
+		(p.Form == FormOverlay || p.Form == FormNativeSidecar)
+}
+
+// firstServerKind is what SERVER names for the provider.
+func firstServerKind(provider string) string {
+	if provider == "pia" {
+		return "a PIA region id"
+	}
+	return "a NordVPN server hostname"
+}
+
+// nextSteps are the lines init prints after writing: the first server of a
+// headless exit, and the start order with Switchyard.
+func (p Plan) nextSteps() []string {
+	var out []string
+	if p.NeedsFirstServer() {
+		out = append(out, fmt.Sprintf("Set SERVER in .env to %s before the first start: without Switchyard nothing else chooses the first server, and Compose refuses to start until it is set.", firstServerKind(p.Provider)))
+	}
+	if p.Switchyard {
+		order := "Start order: docker compose up -d exit switchyard; choose a server in Switchyard; check that the exit's status is ok (docker compose exec exit molebridge status)"
+		if slices.Contains(p.services(), "example-app") || p.Proxy || slices.Contains(p.services(), "port-sync") {
+			order += "; then docker compose up -d for the rest"
+		}
+		out = append(out, order+".")
+	}
+	return out
+}
+
 func checkNames(kind string, got, known []string) error {
 	seen := map[string]bool{}
 	for _, name := range got {
@@ -804,6 +838,9 @@ func Main(args []string, o Options) int {
 	fmt.Fprintf(o.Stdout, "Wrote %s: the services of %s with %s.\n", strings.Join(names, ", "),
 		SourceFile[p.Form], strings.Join(p.Services(), ", "))
 	fmt.Fprintln(o.Stdout, "Next: edit .env, then follow docs/setup.md#molebridge-init for the secrets and state directories.")
+	for _, line := range p.nextSteps() {
+		fmt.Fprintln(o.Stdout, line)
+	}
 	if p.Multi() {
 		confs := make([]string, len(p.Providers))
 		for i, name := range p.Providers {

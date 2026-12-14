@@ -65,7 +65,9 @@ services:
       OVERLAY_IF: "${OVERLAY_IF:-wt0}"
       OVERLAY_CIDR: "${OVERLAY_CIDR:?set OVERLAY_CIDR in .env (docs/configuration.md)}"
       OVERLAY6_CIDR: "${OVERLAY6_CIDR:-}"
-      SERVER: "${SERVER:-}"
+      # Required here: without Switchyard nothing else chooses the first
+      # server, and the exit would carry no traffic until one is chosen.
+      SERVER: "${SERVER:?set SERVER in .env to the first server: without Switchyard nothing else chooses one (docs/setup.md#molebridge-init)}"
       # PIA only, off by default; see docs/providers.md#port-forwarding.
       PIA_PORT_FORWARD: "${PIA_PORT_FORWARD:-off}"
       PIA_PORT_FORWARD_TARGET: "${PIA_PORT_FORWARD_TARGET:-}"

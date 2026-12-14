@@ -232,6 +232,23 @@ never replaces a file: if `compose.yaml` or `.env` is there already it stops
 with `molebridge init: <path> exists; pass --force to replace it, or choose
 another --out.`; `--force` replaces regular files, never a symbolic link.
 
+**A first server without Switchyard.** PIA and NordVPN take no server from
+the tunnel config, so a PIA or NordVPN exit (the NetBird exit or the native
+sidecar) without `switchyard` has nothing to choose its first one. `init`
+then makes `SERVER` required: set it in `.env` to a PIA region id or a
+NordVPN server hostname, or Compose refuses to start with `required variable
+SERVER is missing a value: set SERVER in .env to the first server: without
+Switchyard nothing else chooses one (docs/setup.md#molebridge-init)`. `init`
+says so after writing: `Set SERVER in .env to a PIA region id before the
+first start: ...`. Mullvad starts on its config's server and needs nothing.
+A multi-provider exit is not covered: choose `switchyard` with it.
+
+**The start order with Switchyard.** `init` prints it: `Start order: docker
+compose up -d exit switchyard; choose a server in Switchyard; check that the
+exit's status is ok (docker compose exec exit molebridge status)`, followed by
+`; then docker compose up -d for the rest` when there are services that wait
+for a healthy exit (the example application, the proxy, `port-sync`).
+
 **The 0.14.0 image's `init` doesn't offer the proxy.** It refuses it with
 `molebridge init: the proxy is being built and init does not offer it yet;
 see docs/design/menu.md.` With that release, leave the proxy out and add it
