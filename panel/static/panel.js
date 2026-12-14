@@ -207,9 +207,27 @@
     return new Set(fresh.filter((c) => (hadList ? previousOpen.has(c.name) : c.open)).map((c) => c.name));
   }
 
+  // Where servers are, from the page's data-servers or an /api/latency
+  // answer's `servers`: [host, { label, details, city, country, flag }] for
+  // each entry whose name is a server name (hostRe) and whose members are
+  // text. The page lists most countries as summaries, so this is how it
+  // shows a server whose country it hasn't fetched (Saved, Fastest, the
+  // current exit).
+  function readServers(servers, hostRe) {
+    if (!servers || typeof servers !== 'object' || Array.isArray(servers)) return [];
+    const out = [];
+    for (const [host, s] of Object.entries(servers)) {
+      if (!hostRe.test(host) || !s || typeof s !== 'object') continue;
+      const fields = ['label', 'details', 'city', 'country', 'flag'];
+      if (!fields.every((f) => isText(s[f]))) continue;
+      out.push([host, Object.fromEntries(fields.map((f) => [f, s[f]]))]);
+    }
+    return out;
+  }
+
   // Under Node (panel/js-tests), only the helpers above load.
   if (typeof module === 'object' && module?.exports) {
-    module.exports = { describe, checkText, describeProxy, makePoller, providerLine, catalogueChanged, openAfterRefresh };
+    module.exports = { describe, checkText, describeProxy, makePoller, providerLine, catalogueChanged, openAfterRefresh, readServers };
     return;
   }
 
@@ -252,8 +270,11 @@
     chipByHost = new Map(chips.map((c) => [c.dataset.host, c]));
     countries = Array.from(document.querySelectorAll('.country'));
     regionRows = chips.filter((c) => c.classList.contains('region'));
+    for (const c of chips) {
+      const { label = c.dataset.host, details = '', city = '', country = '', flag = '' } = c.dataset;
+      relayInfo.set(c.dataset.host, { label, details, city, country, flag });
+    }
   }
-  indexList();
   const latency = new Map();
   let desired = page.dataset.desired;
   const live = page.querySelector('[data-announce]');
@@ -333,11 +354,26 @@
   let pinned = load(PINNED_KEY).filter((h) => HOST_RE.test(h));
   let recent = load(RECENT_KEY).filter((h) => HOST_RE.test(h));
 
+  // Every server the page knows the place of: its chips (indexList), the
+  // page's data-servers and the latency answers (readServers). Only
+  // catalogued servers get here, so it also says which stored names count.
+  const relayInfo = new Map();
+  function learn(servers) {
+    for (const [host, info] of readServers(servers, HOST_RE)) relayInfo.set(host, info);
+  }
+  function learnPage(el) {
+    try {
+      learn(JSON.parse(el.dataset.servers || '{}'));
+    } catch { /* nothing known beyond the chips */ }
+  }
+  learnPage(page);
+  indexList();
+
   // The provider's short name for a server ('wg-001', 'us9001'), as rendered.
-  const relayLabel = (host) => chipByHost.get(host)?.dataset.label || host;
+  const relayLabel = (host) => relayInfo.get(host)?.label || host;
   const placeOf = (host) => {
-    const chip = chipByHost.get(host);
-    return chip ? `${chip.dataset.city} (${host})` : host;
+    const info = relayInfo.get(host);
+    return info ? `${info.city} (${host})` : host;
   };
 
   // -- latency -------------------------------------------------------------
@@ -396,11 +432,17 @@
         }
       }
     }
-    for (const country of document.querySelectorAll('.country')) {
-      const hosts = Array.from(country.querySelectorAll('.relay'), (c) => c.dataset.host);
-      if (!hosts.some((h) => latency.has(h))) continue;
-      const best = bestOf(hosts);
-      paintMs(country.querySelector('[data-country-ms]'), best ?? null);
+    // A country's best, from every timed server known to be in it: its
+    // servers need not have been fetched.
+    const byCountry = new Map();
+    for (const [host, ms] of latency) {
+      const name = relayInfo.get(host)?.country;
+      if (name === undefined) continue;
+      const prev = byCountry.get(name);
+      if (prev === undefined || (ms != null && (prev === null || ms < prev))) byCountry.set(name, ms);
+    }
+    for (const country of countries) {
+      if (byCountry.has(country.dataset.country)) paintMs(country.querySelector('[data-country-ms]'), byCountry.get(country.dataset.country));
     }
     const shown = shownServer();
     if (latency.has(shown)) paintMs(page.querySelector('[data-current-ms]'), latency.get(shown));
@@ -428,6 +470,7 @@
       }
       if (!res.ok) throw new Error(`latency ${res.status}`);
       const data = await res.json();
+      learn(data.servers);
       for (const [host, ms] of Object.entries(data.latency || {})) latency.set(host, ms);
       paint();
       return data;
@@ -439,7 +482,7 @@
   // One row: optional mark, flag, place, latency, and a Switch button unless
   // the row is the connected server.
   function buildRow(host, ms, { current = false, mark = '', markLabel = '', prefix = '', relay = false } = {}) {
-    const chip = chipByHost.get(host);
+    const info = relayInfo.get(host);
     const li = document.createElement('li');
     li.className = 'fastest-item';
     if (current) li.classList.add('is-current');
@@ -455,18 +498,18 @@
 
     const flag = document.createElement('span');
     flag.className = 'flag';
-    flag.textContent = chip.dataset.flag;
+    flag.textContent = info.flag;
 
     const place = document.createElement('span');
     place.className = 'fastest-place';
     const city = document.createElement('span');
     city.className = 'fastest-city';
-    city.textContent = chip.dataset.city;
+    city.textContent = info.city;
     const rest = document.createElement('span');
     rest.className = 'subdue';
     // A place named for its whole country (PIA's "Switzerland") says it once.
     rest.textContent = relay ? ` · ${relayLabel(host)}` :
-      chip.dataset.city === chip.dataset.country ? '' : `, ${chip.dataset.country}`;
+      info.city === info.country ? '' : `, ${info.country}`;
     if (prefix) place.append(prefix);
     place.append(city, rest);
 
@@ -506,23 +549,23 @@
     // Best measured relay per city.
     const perCity = new Map();
     for (const [host, ms] of latency) {
-      const chip = chipByHost.get(host);
-      if (!chip || ms == null) continue;
-      const key = `${chip.dataset.country}|${chip.dataset.city}`;
+      const info = relayInfo.get(host);
+      if (!info || ms == null) continue;
+      const key = `${info.country}|${info.city}`;
       const prev = perCity.get(key);
-      if (!prev || ms < prev.ms) perCity.set(key, { host, ms, chip });
+      if (!prev || ms < prev.ms) perCity.set(key, { host, ms, info });
     }
     const top = [...perCity.values()].sort((a, b) => a.ms - b.ms).slice(0, FASTEST_COUNT);
     if (!top.length) return;
-    const currentCity = foreign ? undefined : chipByHost.get(desired);
+    const currentCity = foreign ? undefined : relayInfo.get(desired);
     replaceRows(
       fastestList,
-      top.map(({ host, ms, chip }) =>
+      top.map(({ host, ms, info }) =>
         buildRow(host, ms, {
           current:
             !!currentCity &&
-            currentCity.dataset.city === chip.dataset.city &&
-            currentCity.dataset.country === chip.dataset.country,
+            currentCity.city === info.city &&
+            currentCity.country === info.country,
         }),
       ),
     );
@@ -537,8 +580,9 @@
 
   // Placeholder rows the size of the answer, so the list doesn't jump.
   function showSkeleton() {
-    const places = new Set(chips.map((c) => `${c.dataset.country}|${c.dataset.city}`));
-    const rows = Array.from({ length: Math.max(1, Math.min(FASTEST_COUNT, places.size)) }, () => {
+    // The server counts the places: most of their servers aren't in the page.
+    const places = Number(page.dataset.places) || 1;
+    const rows = Array.from({ length: Math.max(1, Math.min(FASTEST_COUNT, places)) }, () => {
       const li = document.createElement('li');
       li.className = 'fastest-item';
       li.dataset.skeleton = '';
@@ -565,7 +609,9 @@
       countryMeasured.clear();
     }
     if (!fastestList.querySelector('.fastest-item:not([data-skeleton])')) showSkeleton();
-    const hosts = [shownServer(), ...savedHosts()].filter(Boolean);
+    // Every stored name, not only the known ones: the answer says where each
+    // catalogued one is, and Saved shows them from then on.
+    const hosts = [shownServer(), ...pinned, ...recent].filter(Boolean);
     try {
       await measure({ scope: 'cities', hosts: [...new Set(hosts)].join(','), ...(force ? { fresh: '1' } : {}) });
       if (![...latency.values()].some((ms) => ms != null)) message(fastestList, 'No relays answered.');
@@ -577,7 +623,7 @@
       fastestList.removeAttribute('aria-busy');
     }
     // Countries opened before the sweep finished get their full measurement.
-    for (const d of document.querySelectorAll('.country[open]')) measureCountry(d);
+    for (const d of document.querySelectorAll('.country[open]')) openCountry(d);
   }
 
   retest?.addEventListener('click', () => sweep(true));
@@ -590,14 +636,12 @@
 
   function savedRows() {
     const actual = page.dataset.actual;
-    const rows = pinned.filter((h) => chipByHost.has(h)).map((h) => [h, '★', 'Pinned']);
+    const rows = pinned.filter((h) => relayInfo.has(h)).map((h) => [h, '★', 'Pinned']);
     for (const h of recent) {
-      if (chipByHost.has(h) && h !== actual && !pinned.includes(h)) rows.push([h, '↺', 'Recent']);
+      if (relayInfo.has(h) && h !== actual && !pinned.includes(h)) rows.push([h, '↺', 'Recent']);
     }
     return rows.slice(0, SAVED_COUNT);
   }
-
-  const savedHosts = () => savedRows().map(([h]) => h);
 
   function renderSaved() {
     if (!savedSection) return;
@@ -618,7 +662,7 @@
     const host = shownServer();
     if (!pinButton) return;
     // The server shown is another provider's than the listed one.
-    pinButton.hidden = foreign || !chipByHost.has(host);
+    pinButton.hidden = foreign || !relayInfo.has(host);
     const on = pinned.includes(host);
     pinButton.textContent = on ? '★' : '☆';
     pinButton.setAttribute('aria-pressed', String(on));
@@ -629,7 +673,7 @@
 
   pinButton?.addEventListener('click', () => {
     const host = shownServer();
-    if (foreign || !chipByHost.has(host)) return;
+    if (foreign || !relayInfo.has(host)) return;
     const on = pinned.includes(host);
     pinned = on ? pinned.filter((h) => h !== host) : [host, ...pinned].slice(0, 10);
     save(PINNED_KEY, pinned);
@@ -642,17 +686,55 @@
   // A verified connection is remembered as recent.
   function noteRecent() {
     const actual = page.dataset.actual;
-    if (foreign || page.dataset.state !== 'ok' || !chipByHost.has(actual) || recent[0] === actual) return;
+    if (foreign || page.dataset.state !== 'ok' || !relayInfo.has(actual) || recent[0] === actual) return;
     recent = [actual, ...recent.filter((h) => h !== actual)].slice(0, 5);
     save(RECENT_KEY, recent);
   }
   noteRecent();
 
-  // -- countries: measure lazily on open ----------------------------------
+  // -- countries: fetched and measured lazily on open ---------------------
+  // The first page lists most countries as summaries (render.go
+  // countryTree); opening one fetches its servers from /api/servers, in
+  // place of the link that opens them without this script.
+
+  const countryLoads = new Map();
+  function loadCountry(details) {
+    if (details.dataset.loaded === '1') return Promise.resolve();
+    const name = details.dataset.country;
+    if (countryLoads.has(name)) return countryLoads.get(name);
+    const run = (async () => {
+      const res = await fetch(`/api/servers?${withExit({ country: name })}`, { cache: 'no-store' });
+      // The session ended: reloading leads to sign-in.
+      if (res.status === 401) {
+        location.reload();
+        return;
+      }
+      if (!res.ok) throw new Error(`servers ${res.status}`);
+      const data = await res.json();
+      // A list replaced meanwhile (refreshList) has its own country.
+      if (!details.isConnected || data.country !== name || typeof data.html !== 'string') return;
+      // The server escaped every value in it, as for the first page.
+      const template = document.createElement('template');
+      template.innerHTML = data.html;
+      details.querySelector('.cities').replaceChildren(template.content);
+      details.dataset.loaded = '1';
+      indexList();
+      applyFilter(false);
+      paint();
+    })().finally(() => countryLoads.delete(name));
+    countryLoads.set(name, run);
+    return run;
+  }
+
+  // Opening a country: its servers, then their latency. A failed fetch
+  // leaves the link to the country's page.
+  function openCountry(details) {
+    return loadCountry(details).then(() => measureCountry(details)).catch(() => {});
+  }
 
   const countryMeasured = new Set();
   function measureCountry(details) {
-    if (countryMeasured.has(details)) return;
+    if (countryMeasured.has(details) || details.dataset.loaded !== '1') return;
     countryMeasured.add(details);
     for (const el of details.querySelectorAll('.relay [data-ms]')) {
       if (!el.textContent) {
@@ -690,7 +772,7 @@
     const details = summary.parentElement;
     // Only a country someone opens animates; search opens many at once.
     details.classList.add('motion-disclosure');
-    if (!details.open) measureCountry(details);
+    if (!details.open) openCountry(details);
   });
   // toggle doesn't bubble: listen while it is captured.
   document.addEventListener('toggle', (e) => {
@@ -737,8 +819,17 @@
   const active = new Set(load(FILTERS_KEY).filter((k) => attrChips.some((c) => c.dataset.attrFilter === k)));
 
   const chipAllowed = (chip) => [...active].every((key) => chip.dataset[key] === '1');
+  // A country whose servers aren't in the page says which attributes any of
+  // them has; the filters keep it when every active one is among them.
+  const countryAllowed = (d) => [...active].every((key) => d.dataset[key] === '1');
+  // A search opens the countries it matches, and fetches their servers, only
+  // when there are at most this many; otherwise they are listed closed.
+  const SEARCH_OPENS = 8;
 
-  function applyFilter() {
+  // setOpen: open the matches (or, with no search, the countries open at
+  // load); false keeps the countries as they are, after a country's
+  // servers arrive.
+  function applyFilter(setOpen = true) {
     const q = filter ? filter.value.trim().toLowerCase() : '';
     for (const d of countries) d.classList.remove('motion-disclosure');
     for (const chip of chips) chip.classList.toggle('is-filtered', !chipAllowed(chip));
@@ -746,19 +837,33 @@
     for (const row of regionRows) {
       if (q && !row.dataset.search.includes(q)) row.classList.add('is-filtered');
     }
+    const hits = [];
     for (const d of countries) {
-      const countryHit = !q || d.dataset.search.includes(q);
+      let countryHit = !q || d.dataset.search.includes(q);
       const nameHit = !q || d.dataset.country.toLowerCase().includes(q);
       let any = false;
-      for (const c of d.querySelectorAll('.city[data-search]')) {
-        const show = (nameHit || c.dataset.search.includes(q)) && !!c.querySelector('.relay:not(.is-filtered)');
-        c.classList.toggle('is-filtered', !show);
-        any ||= show;
+      if (d.dataset.loaded === '1') {
+        for (const c of d.querySelectorAll('.city[data-search]')) {
+          const cityHit = nameHit || c.dataset.search.includes(q);
+          // A city's terms have the full server names.
+          countryHit ||= cityHit;
+          const show = cityHit && !!c.querySelector('.relay:not(.is-filtered)');
+          c.classList.toggle('is-filtered', !show);
+          any ||= show;
+        }
+      } else {
+        any = countryAllowed(d);
       }
       d.classList.toggle('is-filtered', !countryHit || !any);
-      d.open = q ? countryHit && any : initiallyOpen.has(d);
+      if (q && countryHit && any) hits.push(d);
     }
-    if (filterEmpty) filterEmpty.hidden = !chips.length || chips.some((c) => !c.closest('.is-filtered'));
+    if (setOpen) {
+      const opens = hits.length <= SEARCH_OPENS;
+      for (const d of countries) d.open = q ? opens && hits.includes(d) : initiallyOpen.has(d);
+      if (q && opens) for (const d of hits) loadCountry(d).catch(() => {});
+    }
+    const items = countries.length ? countries : regionRows;
+    if (filterEmpty) filterEmpty.hidden = !items.length || items.some((el) => !el.classList.contains('is-filtered'));
     renderCountryFastest();
   }
 
@@ -911,7 +1016,7 @@
       const note = document.createElement('p');
       note.className = 'note note-negative';
       note.textContent = message;
-      if (state === 'failed' && !configured && chipByHost.has(desired)) {
+      if (state === 'failed' && !configured && relayInfo.has(desired)) {
         const retry = document.createElement('button');
         retry.type = 'submit';
         retry.name = 'server';
@@ -974,39 +1079,41 @@
 
   // -- current exit: who it is, kept in place as status changes -------------
 
+  // A country is marked even while its servers aren't in the page.
+  const countryOf = (host) => countries.find((d) => d.dataset.country === relayInfo.get(host)?.country);
   function markCurrent(from, to) {
     chipByHost.get(from)?.classList.remove('is-current');
-    chipByHost.get(from)?.closest('.country')?.classList.remove('is-current');
+    countryOf(from)?.classList.remove('is-current');
     chipByHost.get(to)?.classList.add('is-current');
-    chipByHost.get(to)?.closest('.country')?.classList.add('is-current');
+    countryOf(to)?.classList.add('is-current');
   }
 
   function paintCurrent() {
     const host = shownServer();
-    const chip = chipByHost.get(host);
+    const info = relayInfo.get(host);
     const placeEl = page.querySelector('[data-current-place]');
     const flagEl = page.querySelector('[data-current-flag]');
     if (placeEl) {
-      if (chip) {
+      if (info) {
         const city = document.createElement('span');
         city.className = 'current-city';
-        city.textContent = chip.dataset.city;
+        city.textContent = info.city;
         const country = document.createElement('span');
         country.className = 'current-country';
         const comma = document.createElement('span');
         comma.className = 'place-comma';
         comma.textContent = ', ';
-        country.append(comma, chip.dataset.country);
+        country.append(comma, info.country);
         placeEl.replaceChildren(city, country);
       } else {
         placeEl.textContent = host || 'Awaiting verified server';
       }
     }
-    if (flagEl) flagEl.textContent = chip ? chip.dataset.flag || '🌐' : '';
+    if (flagEl) flagEl.textContent = info ? info.flag || '🌐' : '';
     const hostEl = page.querySelector('[data-current-host]');
     if (hostEl) hostEl.textContent = host || '—';
     const details = page.querySelector('[data-current-details]');
-    if (details) details.textContent = chip?.dataset.details || '(unknown)';
+    if (details) details.textContent = info?.details || '(unknown)';
     const ms = page.querySelector('[data-current-ms]');
     if (ms) {
       if (latency.has(host)) paintMs(ms, latency.get(host));
@@ -1101,6 +1208,21 @@
     }
   }
   const proxyUnavailable = () => ({ state: 'unknown', label: TEXT.proxy.unavailable, reasons: [] });
+
+  // A server switched to elsewhere may be in a country this page hasn't
+  // fetched: one latency request says where it is (and how fast). Each name
+  // is asked about once.
+  const lookedUp = new Set();
+  function lookUp(host) {
+    if (!host || relayInfo.has(host) || lookedUp.has(host) || !HOST_RE.test(host)) return;
+    lookedUp.add(host);
+    measure({ hosts: host }).then(() => {
+      // Its country, unknown when the switch was painted.
+      if (host === desired) markCurrent('', host);
+      paintCurrent();
+      paintPin();
+    }).catch(() => {});
+  }
 
   let polling = false;
   async function pollStatus() {
@@ -1205,7 +1327,10 @@
       page.dataset.requested = data.desired?.requested_at || '';
       page.dataset.actual = actual;
       paintStatus(view);
-      if (!configured && !foreign) paintCurrent();
+      if (!configured && !foreign) {
+        paintCurrent();
+        lookUp(shownServer());
+      }
       if (previousState === 'applying' && state !== 'applying') {
         // The success moment, only for the request this tab saw applying.
         rememberSwitch(state);
@@ -1255,7 +1380,7 @@
       // A sign-in page, or another exit's page: not this list.
       if (!freshPage || !fresh || (freshPage.dataset.exit || '') !== exitId) return;
       if (armed && old.contains(armed)) return;
-      const hadList = chips.length > 0;
+      const hadList = chips.length > 0 || countries.length > 0;
       const previousOpen = new Set(countries.filter((d) => d.open).map((d) => d.dataset.country));
       const wasInitial = new Set(Array.from(initiallyOpen, (d) => d.dataset.country));
       const focused = old.contains(document.activeElement) ? focusKey(document.activeElement) : null;
@@ -1266,8 +1391,11 @@
         if (here && there) here.textContent = there.textContent;
       }
       page.dataset.catalogue = freshPage.dataset.catalogue || '';
+      page.dataset.places = freshPage.dataset.places || '';
+      learnPage(freshPage);
       indexList();
       countryMeasured.clear();
+      countryLoads.clear();
       const open = openAfterRefresh(countries.map((d) => ({ name: d.dataset.country, open: d.open })), previousOpen, hadList);
       initiallyOpen = new Set(countries.filter((d) => (hadList ? wasInitial.has(d.dataset.country) : d.open)));
       // The search and filters as they stand; with no search text, the
@@ -1276,6 +1404,8 @@
       if (!filter || !filter.value.trim()) {
         for (const d of countries) d.open = open.has(d.dataset.country);
       }
+      // The open countries' servers, so focus can go back to one of them.
+      await Promise.all(countries.filter((d) => d.open).map((d) => loadCountry(d).catch(() => {})));
       paint();
       paintPin();
       if (!foreign) paintCurrent();
@@ -1283,7 +1413,7 @@
       // A list that was empty had nothing to time; otherwise only the open
       // countries need their servers timed.
       if (![...latency.values()].some((ms) => ms != null)) sweep(false);
-      else for (const d of countries) if (d.open) measureCountry(d);
+      else for (const d of countries) if (d.open) openCountry(d);
     } catch {
       // The next status answer tries again: data-catalogue is unchanged.
     } finally {

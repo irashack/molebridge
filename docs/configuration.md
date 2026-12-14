@@ -839,7 +839,7 @@ as an error. The exit's verdict never depends on it.
 
 In multi-exit mode, use `?exit=<id>` to select an exit. `/` without it returns
 303 to `/?exit=<id>`, using the last-exit cookie or the first configured exit;
-`/embed` redirects the same way. `/api/status` and `/api/latency` need an exit
+`/embed` redirects the same way. `/api/status`, `/api/latency` and `/api/servers` need an exit
 ID in this mode; a missing or unknown ID returns 404. A single-exit panel
 ignores the exit parameter. With [sign-in](access.md#sign-in-with-openid-connect)
 on, the cookie and the first exit are chosen among the exits the person is
@@ -853,12 +853,13 @@ no access log line. Other methods than `GET`, `HEAD` and `POST` get 501.
 
 | Path | Purpose |
 |---|---|
-| `/`, `/?exit=<id>` | Full panel for the exit |
-| `/embed`, `/embed?exit=<id>` | Compact view for iframes |
+| `/`, `/?exit=<id>` | Full panel for the exit. It lists each country as a summary, except the current server's country when it has 128 servers or fewer; `country=<name>` lists that country whole and open, which is where a country's link goes without JavaScript ([locations](switchyard.md#switching)) |
+| `/embed`, `/embed?exit=<id>` | Compact view for iframes; takes `country=<name>` too |
 | `POST /select` | Refused with 403 `Exit is set in configuration; change SERVER to choose another server.` for an exit set in configuration, then with 409 `A switch is in progress; wait for it to finish.` while the exit's state is switching. Otherwise choose a server; requires a CSRF token and allowed origin, plus the `exit` form field in multi-exit mode. A stale or unreadable status doesn't block a switch |
 | `/api/exits` | Configured exits with status summaries; an empty list in single-exit mode. With sign-in, only the exits the person is granted |
 | `/api/status?exit=<id>` | Desired server, the exit's result and `verdict`: `state` (`ok`, `failed`, `applying` or `unknown`), `label`, `reasons`, `message`, `tier`, every check's state in `checks` (`pass`, `fail`, `unknown`, `n/a`, `not-checked` or `legacy`), `not_checked_by`, `schema`, `kind`, `configured_server`, `next_action` and `next_action_at`. `catalogue` names the server list the page lists, `""` with none; the page compares it with the one it was loaded from and fetches the new list when they differ ([the server list](switchyard.md#the-server-list)). With [`PANEL_PROXY_STATUS`](#the-proxy-view) for the exit, also `proxy`: `guarantee` (`opt-in`), `state` (`ok`, `refusing`, `degraded`, `failed` or `unknown`), `label`, `reasons`, and from a valid record only (null otherwise) `message`, `tunnel` (the exit's verdict as the proxy saw it), `checked_at`, `listen`, `sessions`, `connections` (`open`, `total`, `failed`) and `servers` (`known`, `usable`, `benched` with `server`, `until`, `reason`); it never changes `verdict`. In configuration mode `desired` is null; omit `exit` for a single-exit panel. `result` is the record as the exit wrote it. 0.10.0 removed `view` and the 0.6 fields the panel derived into `result` (`routing_ok`, `netbird_native`, `exit_confirmed`, `egress_tier`, `handshake_age_s`, `unreachable_fallback`), deprecated since 0.7.0; read `verdict` instead |
-| `/api/latency?exit=<id>` | Latency for the exit; omit `exit` for a single-exit panel. Add `scope=cities`, `country=<name>` (up to 128 servers, a fixed sample beyond that; the answer's `country` gives `probed` and `total`), or `hosts=<a,b>` (64 at most); 256 servers per request in all; `fresh=1` ignores the cache. 429 with `Retry-After` while that exit already has a request running or four are running panel-wide |
+| `/api/latency?exit=<id>` | Latency for the exit; omit `exit` for a single-exit panel. Add `scope=cities`, `country=<name>` (up to 128 servers, a fixed sample beyond that; the answer's `country` gives `probed` and `total`), or `hosts=<a,b>` (64 at most); 256 servers per request in all; `fresh=1` ignores the cache. The answer's `servers` gives, for each timed server, its `label`, `details`, `city`, `country` and `flag`, so the page can show a server whose country it hasn't fetched. 429 with `Retry-After` while that exit already has a request running or four are running panel-wide |
+| `/api/servers?exit=<id>&country=<name>` | One country's cities and server buttons, as the page lists a country whole: `{"country": ..., "html": ...}`, with every value in `html` escaped. The page fetches it when someone opens a country. A multi-provider exit takes `provider=` as the page does. 404 `{"error": "unknown country"}` for a country not in the list |
 | `/manifest.webmanifest` | Web app manifest |
 | `/healthz` | Panel liveness; returns 200 before the Host check |
 | `/readyz`, `/readyz?exit=<id>` | 200 only when all exits, or the named exit, have a fresh verified connected state; 503 otherwise. An unknown ID in multi-exit mode returns 404 |
@@ -879,15 +880,15 @@ Without a session:
 |---|---|
 | `/` | 303 to `<PANEL_PUBLIC_URL>/login?next=...`, always the absolute canonical address |
 | `/embed` | 200, a small "Signed out" page whose link opens sign-in in a new tab |
-| `/api/status`, `/api/exits`, `/api/latency` | 401 with `{"error": "sign in required"}` |
+| `/api/status`, `/api/exits`, `/api/latency`, `/api/servers` | 401 with `{"error": "sign in required"}` |
 | `POST /select` | 401 `sign in required` |
 | `/healthz`, `/static/*`, `/manifest.webmanifest`, `/readyz` without `?exit=` | As without sign-in |
 | `/metrics` | Only `molebridge_ready` |
 
 `/readyz?exit=<id>` needs a session granted that exit. For anyone else it
 answers 404 `unknown exit`, as for an exit that doesn't exist. The same holds
-for an exit the person isn't granted on the page, the embed, `/api/status` and
-`/api/latency` (404 `unknown exit`) and on `POST /select` (400 `unknown exit`).
+for an exit the person isn't granted on the page, the embed, `/api/status`,
+`/api/latency` and `/api/servers` (404 `unknown exit`) and on `POST /select` (400 `unknown exit`).
 The Host check comes first for all of these except `/healthz`.
 
 #### Metrics

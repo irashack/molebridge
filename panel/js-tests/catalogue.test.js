@@ -46,3 +46,18 @@ test('the countries the viewer had open stay open, by name', () => {
   // A page that listed nothing takes the server's choice.
   assert.deepEqual([...openAfterRefresh(fresh, new Set(), false)], ['Sweden']);
 });
+
+const { readServers } = require('../static/panel.js');
+
+test('server places are read only for server names with every member as text', () => {
+  const HOST = /^(?:[a-z]{2}[0-9]+\.nordvpn\.com)$/;
+  const place = { label: 'us9001', details: 'load 12%', city: 'Dallas', country: 'United States', flag: '🇺🇸' };
+  assert.deepEqual(readServers({ 'us9001.nordvpn.com': place }, HOST), [['us9001.nordvpn.com', place]]);
+  // Extra members are dropped; a missing or non-text one drops the entry.
+  assert.deepEqual(readServers({ 'us9001.nordvpn.com': { ...place, html: '<b>' } }, HOST), [['us9001.nordvpn.com', place]]);
+  assert.deepEqual(readServers({ 'us9001.nordvpn.com': { ...place, city: 7 } }, HOST), []);
+  assert.deepEqual(readServers({ 'us9001.nordvpn.com': { label: 'us9001' } }, HOST), []);
+  // A name that is not a server name, and answers that are not objects.
+  assert.deepEqual(readServers({ '<img src=x>': place, '__proto__x': place }, HOST), []);
+  for (const junk of [null, undefined, 'x', 7, [place]]) assert.deepEqual(readServers(junk, HOST), []);
+});

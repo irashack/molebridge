@@ -430,7 +430,11 @@ func TestLatencyAnswerIsInRequestOrder(t *testing.T) {
 		relayEntry("se-sto-wg-002", map[string]any{"ipv4_addr_in": "198.51.100.12"})))
 	stubProbe(h)
 	a := h.get("/api/latency?hosts=se-sto-wg-002,se-sto-wg-001,nope-wg-009", "", nil)
-	if a.Body != `{"latency": {"se-sto-wg-002": null, "se-sto-wg-001": 20.0}}` {
+	// `servers` says where each timed server is, for a page that hasn't
+	// fetched its country.
+	if a.Body != `{"latency": {"se-sto-wg-002": null, "se-sto-wg-001": 20.0}, "servers": {`+
+		`"se-sto-wg-002": {"label": "wg-002", "details": "", "city": "Stockholm", "country": "Sweden", "flag": "\ud83c\uddf8\ud83c\uddea"}, `+
+		`"se-sto-wg-001": {"label": "wg-001", "details": "", "city": "Stockholm", "country": "Sweden", "flag": "\ud83c\uddf8\ud83c\uddea"}}}` {
 		t.Fatalf("body = %s", a.Body)
 	}
 }

@@ -681,7 +681,7 @@ func htmlReply(code int, body string, extra ...[2]string) reply {
 
 var knownRoutes = map[string]bool{
 	"/": true, "/embed": true, "/healthz": true, "/readyz": true, "/api/status": true, "/api/exits": true,
-	"/api/latency": true, "/select": true, "/manifest.webmanifest": true, "/login": true,
+	"/api/latency": true, "/api/servers": true, "/select": true, "/manifest.webmanifest": true, "/login": true,
 	"/auth/callback": true, "/logout": true, "/signed-out": true, "/metrics": true,
 }
 
@@ -981,6 +981,13 @@ func (s *Server) doGET(w http.ResponseWriter, r *http.Request) {
 			list = append(list, summaryJSON(s.exitSummary(e, nil)))
 		}
 		s.send(w, r, s.jsonReply(validate.Members("exits", list)))
+	case path == "/api/servers":
+		if s.signedOut(w, r, session, true) {
+			return
+		}
+		if ex, ok := s.requestedExit(w, r, query, session); ok {
+			s.handleServers(w, r, query, ex)
+		}
 	case path == "/api/latency":
 		if s.signedOut(w, r, session, true) {
 			return
@@ -1008,6 +1015,35 @@ func (s *Server) doGET(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// handleServers is /api/servers?country=<name>: one country's cities and
+// relay chips, as the page lists a country whole, for the page script to put
+// into the country someone opened. The first page lists most countries as
+// summaries only (render.go countryTree).
+func (s *Server) handleServers(w http.ResponseWriter, r *http.Request, query map[string][]string, ex Exit) {
+	status := s.readStatus(ex)
+	listed := viewProvider(ex, query, status)
+	spec, ok := providers.Lookup(listed)
+	country := first(query, "country")
+	grouped, _ := countryGroups(s.cachedRelaysFor(ex, listed))
+	cities, known := grouped[country]
+	if !ok || !known {
+		s.send(w, r, reply{code: 404, contentType: "application/json", body: []byte(`{"error": "unknown country"}`),
+			headers: [][2]string{{"Cache-Control", "no-store"}}})
+		return
+	}
+	// The requested server is marked as on the page: on a multi-provider
+	// exit, only in its own provider's list.
+	desired := status.Verdict.ConfiguredServer
+	if desired == "" {
+		desired = orEmpty(status.Desired["server"])
+	}
+	if ex.Multi() && requestProvider(ex, status.Desired) != listed {
+		desired = ""
+	}
+	html := countryCities(spec, s.cachedRelaysFor(ex, listed), country, cities, desired)
+	s.send(w, r, s.jsonReply(validate.Members("country", country, "html", html)))
+}
+
 func (s *Server) handleLatency(w http.ResponseWriter, r *http.Request, query map[string][]string, ex Exit) {
 	if !s.latency.admit(ex.ID) {
 		// Backpressure: this exit already has a request running, or the panel
@@ -1019,22 +1055,30 @@ func (s *Server) handleLatency(w http.ResponseWriter, r *http.Request, query map
 	var body validate.Obj
 	func() {
 		defer s.latency.release(ex.ID)
-		relays := s.cachedRelays(ex)
+		relays, listed := s.cachedRelays(ex), ex.Provider
 		if ex.Multi() {
 			// The servers of the provider the page lists (?provider=).
-			relays = s.cachedRelaysFor(ex, viewProvider(ex, query, s.readStatus(ex)))
+			listed = viewProvider(ex, query, s.readStatus(ex))
+			relays = s.cachedRelaysFor(ex, listed)
 		}
+		spec, _ := providers.Lookup(listed)
 		fresh := first(query, "fresh") == "1"
 		measured := s.measureLatency(relays, latencyTargets(query, relays), fresh, ex.ID)
 		latency := make(validate.Obj, 0, len(measured))
+		// Where each timed server is, for a page that hasn't fetched its
+		// country (Fastest, Saved, the current exit).
+		servers := make(validate.Obj, 0, len(measured))
 		for _, m := range measured {
 			var ms any
 			if m.MS != nil {
 				ms = *m.MS
 			}
 			latency = append(latency, validate.Pair{Key: m.Hostname, Value: ms})
+			if info, ok := relays.Get(m.Hostname); ok && spec != nil {
+				servers = append(servers, validate.Pair{Key: m.Hostname, Value: serverInfo(spec, m.Hostname, info)})
+			}
 		}
-		body = validate.Members("latency", latency)
+		body = validate.Members("latency", latency, "servers", servers)
 		if country := first(query, "country"); country != "" {
 			probed, total := countrySample(relays, country)
 			body = append(body, validate.Pair{Key: "country", Value: validate.Members("probed", len(probed), "total", total)})
@@ -1214,6 +1258,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request, query map[s
 		Exit: ex, Status: status, Relays: relays, RelaysData: meta,
 		ListedProvider: listed, ShownProvider: shown, ShownRelays: shownRelays,
 		FetchError: fetchError, FetchErrAt: fetchErrorAt, CSRFToken: token, Embed: embed, Exits: summaries, User: user,
+		Country: first(query, "country"),
 		// A home dashboard is the operator's; people granted a single exit are
 		// not sent there.
 		ShowHome: s.Auth == nil || (session != nil && session.Admin),
