@@ -61,3 +61,13 @@ test('server places are read only for server names with every member as text', (
   assert.deepEqual(readServers({ '<img src=x>': place, '__proto__x': place }, HOST), []);
   for (const junk of [null, undefined, 'x', 7, [place]]) assert.deepEqual(readServers(junk, HOST), []);
 });
+
+const { forgetServers } = require('../static/panel.js');
+
+test('a replaced list forgets the old one\'s places, times and look-ups', () => {
+  const relayInfo = new Map([['de-ber-wg-002', { city: 'Berlin' }]]);
+  const latency = new Map([['de-ber-wg-002', 12]]);
+  const lookedUp = new Set(['de-ber-wg-002']);
+  forgetServers(relayInfo, latency, lookedUp);
+  assert.equal(relayInfo.size + latency.size + lookedUp.size, 0);
+});
