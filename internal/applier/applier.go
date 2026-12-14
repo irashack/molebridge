@@ -153,7 +153,9 @@ type Applier struct {
 	// since when (the record's repair member); nil otherwise.
 	repair *repairState
 	// stall watches the one peer's counters between checks (watchStall).
-	stall   stallWatch
+	stall stallWatch
+	// rebuild watches for the tunnel brought up again (watchRebuild).
+	rebuild rebuildWatch
 	started bool
 	// ioFailure is the applier's own file I/O failure that ended the last
 	// pass, "" after a pass that completed. A pass that stops on one after
@@ -1457,6 +1459,7 @@ func (a *Applier) tick(ctx context.Context) (*Record, error) {
 		return nil, err
 	}
 	a.passMutated, a.passRepaired = false, false
+	a.noteRebuild()
 	a.target = a.resolve(false)
 	// Inactive catalogues read for this pass leave memory at its end, all
 	// but the target provider's, which its gate reads on every pass.
@@ -1487,6 +1490,11 @@ func (a *Applier) tick(ctx context.Context) (*Record, error) {
 	}
 	if result == nil {
 		a.watchStall(ctx)
+		a.watchRebuild(ctx)
+	} else {
+		// This pass published a record measured after the tunnel came back
+		// (a re-apply, a switch, the inspection at start): no extra check.
+		a.rebuild.since = nil
 	}
 	if result == nil && a.clock() >= a.nextHealth {
 		if result, err = a.check(ctx); err != nil {
@@ -1802,6 +1810,66 @@ func (a *Applier) watchStall(ctx context.Context) {
 				t.Sent-w.txAt, int(now-w.rxAt)))
 			a.nextHealth = now
 		}
+	}
+}
+
+// rebuildWatch is the recovery loop's count of bring-ups last seen
+// (TunnelRebuilds); since is the boot clock when a new one was seen, nil
+// once it has been checked or the wait for its handshake ended; pulled is
+// when a rebuild last pulled the periodic check forward.
+type rebuildWatch struct {
+	seen          uint64
+	since, pulled *float64
+}
+
+// noteRebuild notes a tunnel the worker's recovery loop brought up since the
+// last pass.
+func (a *Applier) noteRebuild() {
+	r, ok := a.sys.(TunnelRebuilds)
+	if !ok {
+		return
+	}
+	if n := r.TunnelRebuilds(); n != a.rebuild.seen {
+		now := a.clock()
+		a.rebuild.seen, a.rebuild.since = n, &now
+	}
+}
+
+// watchRebuild pulls the periodic check forward, once per rebuild, when the
+// recovery loop brought the tunnel up again and the new link has a
+// handshake. Mullvad and NordVPN come back on the peer they had, so nothing
+// else changes and nothing else would check them before the next periodic
+// check, up to RefreshSec later. Without a handshake within
+// RebuildCheckWithinSec, or within RebuildCheckSpacingSec of the last check
+// a rebuild pulled forward, it leaves the schedule as it is. A rebuilt
+// tunnel with no peer (PIA's) is re-applied and verified by admit instead.
+func (a *Applier) watchRebuild(ctx context.Context) {
+	w := &a.rebuild
+	if w.since == nil {
+		return
+	}
+	now := a.clock()
+	if now-*w.since > RebuildCheckWithinSec {
+		w.since = nil
+		return
+	}
+	if w.pulled != nil && now < *w.pulled+RebuildCheckSpacingSec {
+		return
+	}
+	keys, err := a.peers(ctx)
+	if err != nil || len(keys) != 1 {
+		return
+	}
+	// The peer is new with the link, so any handshake it has is the
+	// rebuilt tunnel's.
+	if age, err := a.handshakeAge(ctx, keys[0]); err != nil || age == nil || *age >= HandshakeFreshSec {
+		return
+	}
+	w.since = nil
+	if a.nextHealth > now {
+		w.pulled = &now
+		a.log("applier: the tunnel was brought up again; checking now")
+		a.nextHealth = now
 	}
 }
 

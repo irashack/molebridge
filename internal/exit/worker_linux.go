@@ -681,7 +681,9 @@ func (w *worker) firewallLoop() {
 }
 
 // tunnelLoop keeps the tunnel up: when the interface is missing or down it is
-// recreated, on the curve 2 s doubling to 60 s between failed attempts.
+// recreated, on the curve 2 s doubling to 60 s between failed attempts. Each
+// recreation is counted on the KernelSystem, so the applier checks the new
+// tunnel as soon as it has a handshake (applier.TunnelRebuilds).
 func (w *worker) tunnelLoop(tun *tunnel.Manager, obs Observer) {
 	var delay time.Duration
 	var next time.Time
@@ -702,6 +704,9 @@ func (w *worker) tunnelLoop(tun *tunnel.Manager, obs Observer) {
 				if brought {
 					w.logf("tunnel up")
 					w.mut.Reconcile("tunnel up")
+					// The applier checks the rebuilt tunnel at once rather
+					// than at its next periodic check.
+					w.sys.NoteTunnelRebuilt()
 				}
 				w.tunnelUp.Store(true)
 			}
