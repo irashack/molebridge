@@ -183,8 +183,9 @@ services:
       # empty as unset.
       PANEL_ALLOW_ROOT: "${PANEL_ALLOW_ROOT:-}"
       TUNNEL_INTERFACE: "${EXIT_IF:-mullvad}"
-      # The exit's NetBird address and a port, for devices on the overlay,
-      # or loopback; anything else is refused.
+      # Loopback, for the containers in the exit's namespace; not the exit's
+      # NetBird address, which the exit never delivers to itself
+      # (docs/proxy.md#where-it-listens). Anything else is refused.
       PROXY_LISTEN: "${PROXY_LISTEN:-127.0.0.1:1080}"
       # NetBird's interface, as the exit's OVERLAY_IF: the only interface
       # whose addresses PROXY_LISTEN may use besides loopback.

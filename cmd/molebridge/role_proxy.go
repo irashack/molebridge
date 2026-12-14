@@ -17,10 +17,12 @@ import (
 	"time"
 
 	"github.com/irashack/molebridge/internal/exit"
+	"github.com/irashack/molebridge/internal/jsonfile"
 	"github.com/irashack/molebridge/internal/panel"
 	"github.com/irashack/molebridge/internal/proxy"
 	"github.com/irashack/molebridge/internal/relayproxy"
 	"github.com/irashack/molebridge/internal/tunneldial"
+	"github.com/irashack/molebridge/internal/validate"
 	"github.com/irashack/molebridge/internal/verdict"
 )
 
@@ -193,9 +195,49 @@ func proxyStartRefusals(s proxySettings, settingsErr error, addrs func(string) (
 	}
 	if _, err := proxy.ParseListen(s.Listen); err == nil &&
 		tunneldial.ValidInterfaceName(s.OverlayIf) && s.OverlayIf != s.TunnelInterface {
-		add(proxy.CheckListen(s.Listen, s.OverlayIf, addrs))
+		listenErr := proxy.CheckListen(s.Listen, s.OverlayIf, addrs)
+		add(listenErr)
+		if listenErr == nil && filepath.IsAbs(s.StateDir) {
+			add(overlayExitListen(s, filepath.Join(s.StateDir, "applier", "result.json")))
+		}
 	}
 	return refusals
+}
+
+// sysClassNet is where overlayExitListen reads an interface's device type;
+// tests point it elsewhere.
+var sysClassNet = "/sys/class/net"
+
+// overlayExitListen refuses a listen address on the NetBird interface of a
+// NetBird exit. The exit's routing contract never delivers what arrives over
+// NetBird to the exit itself (the inverted local-table guard, rule 1;
+// docs/verification.md), so no other NetBird device could ever reach a proxy
+// there: its connections would be routed into the tunnel. The exit's own
+// record (result.json, written before the exit is healthy, which the proxy
+// waits for) gives the kind, and the interface's device type tells NetBird's
+// WireGuard interface from a cluster interface such as eth0, which the guard
+// leaves alone. When either can't be read, nothing is refused.
+func overlayExitListen(s proxySettings, resultPath string) error {
+	ip, err := proxy.ParseListen(s.Listen)
+	if err != nil || ip.IsLoopback() {
+		return nil
+	}
+	raw, err := jsonfile.ReadBytesErr(resultPath, 16384)
+	if err != nil {
+		return nil
+	}
+	doc, err := validate.DecodeJSON(raw)
+	if err != nil {
+		return nil
+	}
+	if m, ok := doc.(map[string]any); !ok || m["kind"] != "overlay" {
+		return nil
+	}
+	uevent, err := os.ReadFile(filepath.Join(sysClassNet, s.OverlayIf, "uevent"))
+	if err != nil || !slices.Contains(strings.Split(string(uevent), "\n"), "DEVTYPE=wireguard") {
+		return nil
+	}
+	return fmt.Errorf("PROXY_LISTEN %s is on %s, the NetBird interface of a NetBird exit, whose routing rules never deliver what arrives over NetBird to the exit itself: no other device could reach the proxy there. Use loopback, for containers in the exit's namespace (docs/proxy.md#where-it-listens)", s.Listen, s.OverlayIf)
 }
 
 // parseProxyDNS is PROXY_DNS as "ip:port[,ip:port...]": up to

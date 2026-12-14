@@ -171,7 +171,7 @@ settings stop that; both are off unless you set them.
   share an address: with the native sidecar every container in the
   namespace connects from `127.0.0.1`, so there the bound is the whole
   namespace's, and it only helps where clients connect from addresses of
-  their own (devices on your NetBird network, or pods on Kubernetes).
+  their own (pods on Kubernetes).
 - **`PROXY_IDLE_TIMEOUT`** closes an open connection once nothing has been
   read from either side for that many seconds, and counts it as
   `idle_closed`. Choose it above the longest quiet spell your programs
@@ -188,11 +188,19 @@ address of the interface `OVERLAY_IF` names (NetBird's with Compose);
 anything else, including `0.0.0.0`, is refused at start, so the proxy is
 never offered on the host's other networks.
 
-- **With the NetBird exit**, set `PROXY_LISTEN` to the exit's NetBird address
-  and a port (for example `192.0.2.10:1080`; `netbird status` inside the exit shows its address),
-  for the devices on your NetBird network. Loopback there reaches only the
-  exit's own namespace. Limit who may connect with a NetBird access policy as
-  well as the password.
+- **With the NetBird exit**, keep loopback: it reaches the exit's own
+  namespace, so the proxy serves containers you run with
+  `network_mode: service:exit`. Other NetBird devices can't use it. The
+  exit's routing rules never deliver anything that arrives over NetBird to
+  the exit itself ([verification](verification.md#fail-closed-drills)), so a
+  connection to the exit's NetBird address is routed into the tunnel and
+  never reaches the proxy. The proxy refuses to start on that address:
+  `molebridge proxy: refusing to start: PROXY_LISTEN 192.0.2.10:1080 is on
+  wt0, the NetBird interface of a NetBird exit, whose routing rules never
+  deliver what arrives over NetBird to the exit itself: no other device could
+  reach the proxy there. Use loopback, for containers in the exit's namespace
+  (docs/proxy.md#where-it-listens)`. A NetBird device that wants the tunnel
+  selects the exit instead, and the whole device's traffic goes through it.
 - **With the native sidecar**, keep loopback: the containers that share the
   namespace (`network_mode: service:exit`) reach it at `127.0.0.1:1080`.
 
@@ -522,9 +530,9 @@ system rig (live only, from policy 29), Docker Engine, rootless Podman (`PANEL_U
   ignore their proxy setting, or a client that resolves names itself before
   connecting (`socks5://` rather than `socks5h://`), are outside the
   guarantee.
-- **One namespace.** With the NetBird exit only devices on your NetBird
-  network reach it, and only when `PROXY_LISTEN` is the exit's NetBird
-  address.
+- **One namespace.** It is reached from the exit's namespace (loopback), or
+  on Kubernetes from the pod's own interface. Devices on your NetBird network
+  can't reach it on the exit's NetBird address.
 - **One provider.** Not on a gluetun exit and not on a multi-provider exit.
   For several providers, run one exit and proxy per provider
   ([several exits in one project](several-exits.md)).

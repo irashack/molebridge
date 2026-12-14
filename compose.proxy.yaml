@@ -64,10 +64,10 @@ services:
       # empty as unset.
       PANEL_ALLOW_ROOT: "${PANEL_ALLOW_ROOT:-}"
       TUNNEL_INTERFACE: "${EXIT_IF:-mullvad}"
-      # With compose.yaml: the exit's NetBird address and a port, for
-      # devices on the overlay, or loopback. With compose.native-sidecar.yaml:
-      # loopback, for the containers in the namespace (there is no NetBird
-      # interface there). Anything else is refused.
+      # Loopback, for the containers in the exit's namespace. With
+      # compose.yaml, not the exit's NetBird address: the exit never delivers
+      # what arrives over NetBird to itself, so the proxy refuses it
+      # (docs/proxy.md#where-it-listens). Anything else is refused.
       PROXY_LISTEN: "${PROXY_LISTEN:-127.0.0.1:1080}"
       # NetBird's interface, as the exit's OVERLAY_IF: the only interface
       # whose addresses PROXY_LISTEN may use besides loopback. Unused in a

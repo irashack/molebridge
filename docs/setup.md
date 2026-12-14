@@ -310,7 +310,7 @@ Settings you must look at, by way in; everything else can wait, and
 | `NB_MANAGEMENT_URL` | NetBird exit | Your management URL if you self-host NetBird; the example's is NetBird Cloud's |
 | `SIDECAR_LAN_CIDRS` | native sidecar | The networks your applications must reach outside the tunnel; the example's `198.51.100.0/24` is a documentation range ([the native sidecar](native-sidecar.md#set-up)) |
 | `GLUETUN_PROVIDER` and the other `GLUETUN_` settings | gluetun forms | As [gluetun as a NetBird exit](gluetun-netbird-exit.md#set-up) or [the gluetun sidecar](gluetun-sidecar.md#set-up) says |
-| `PROXY_LISTEN` | proxy | Where it listens: the exit's NetBird address and a port for your NetBird devices, or `127.0.0.1:1080` for the sidecar's containers ([where it listens](proxy.md#where-it-listens)) |
+| `PROXY_LISTEN` | proxy | Where it listens: `127.0.0.1:1080` for the containers in the exit's namespace; never the NetBird exit's NetBird address, which other devices can't reach ([where it listens](proxy.md#where-it-listens)) |
 | `PANEL_PUBLIC_HOSTS` | Switchyard | The hostname your proxy serves the panel under, if you use one ([access](access.md)) |
 | `PANEL_USER` | Switchyard, proxy, sidecars | Add it: the uid:gid that owns `state/` (your `id -u`:`id -g`) on Docker. On rootless Podman, `0:0`, together with `PANEL_ALLOW_ROOT=1`. The proxy runs as this user too |
 
