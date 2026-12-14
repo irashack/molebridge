@@ -100,6 +100,9 @@ type kernel struct {
 	mutations        []string
 	afterReplacePeer func()
 	publicKey        string
+	// rebuilds counts the times the worker's recovery loop brought the
+	// tunnel up (TunnelRebuilds).
+	rebuilds uint64
 
 	// HTTP: hooks run first (delay or fail), then the handler.
 	hooks   []func(req netx.Request) error
@@ -298,6 +301,8 @@ func (k *kernel) Peers(context.Context) ([]string, error) {
 	}
 	return append([]string(nil), k.keys...), nil
 }
+
+func (k *kernel) TunnelRebuilds() uint64 { return k.rebuilds }
 
 func (k *kernel) Transfers(context.Context) (map[string]Transfer, error) {
 	k.record("Transfers")

@@ -60,11 +60,13 @@ run on your own host.
   Mullvad to PIA interrupted between removing the old tunnel and creating
   the new one needs a second attempt; the system rig bounds it at
   45 seconds. Mullvad and NordVPN come back in about 2 seconds.
-- **The record shows a recovery up to a minute late.** When Mullvad's or
-  NordVPN's tunnel comes back on its last peer, the exit changes nothing,
-  so nothing checks it early: traffic flows again in about 2 seconds, and
-  the status record says verified at the next periodic check, up to 60
-  seconds later (56 seconds live on homelab). A change you request
+- **The record follows a recovery once the tunnel has a handshake.** When Mullvad's or
+  NordVPN's tunnel comes back on its last peer, the exit changes nothing
+  else; traffic flows again in about 2 seconds. Since 0.14.8 the exit
+  checks the rebuilt tunnel as soon as it has a handshake
+  ([the check after a bring-up](architecture.md#the-tunnel)) instead of
+  at the next periodic check, up to 60 seconds later (56 seconds in 0.14.7's
+  live acceptance). Not yet measured live. A change you request
   meanwhile doesn't wait for that check.
 - **A requested change that fails is retried after 10 seconds, once.**
   After that, the usual backoff (1, 2, 4 and 8 minutes, then every 15).

@@ -245,6 +245,21 @@ replaced, and forwarded traffic hits the exit table's fallback. The log says
 `molebridge-exit: tunnel bring-up failed (<reason>); retrying in <n> s`, with
 the failing step and the kernel's error as the reason.
 
+**The check after a bring-up.** Since 0.14.8 each bring-up by this loop
+pulls the applier's [periodic check](#the-admission-pipeline) forward: at the
+first pass (every 5 seconds) at which the new link's one peer has a
+handshake, the check runs at once and the log says `molebridge-exit:
+applier: the tunnel was brought up again; checking now`. Mullvad and NordVPN
+come back on their last peer, so nothing else changes and nothing else would
+check them before the next periodic check, up to 60 seconds later. A link
+with no handshake within 30 seconds of the pass that saw it is left to the
+periodic check, a pass that publishes a record anyway (a re-apply, such as
+PIA's, a switch, or the inspection at start) counts as the check, and such a
+check runs at most once per bring-up and never within 30 seconds of the last
+one, so a link that keeps disappearing doesn't send a stream of requests to
+the provider's check service. Covered by the applier's unit tests with a fake
+clock; not yet measured in a live tunnel-loss drill.
+
 **Replacing the whole tunnel.** `tunnel.Manager.Replace` swaps the tunnel's
 key, addresses, MTU, peer and default route in one operation of the mutation
 owner (`mutator.ReplaceTunnel`). A [multi-provider

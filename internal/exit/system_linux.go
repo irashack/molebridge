@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
@@ -79,12 +80,24 @@ type KernelSystem struct {
 	// admits (0: none).
 	fwMu   sync.Mutex
 	fwPort uint16
+
+	// rebuilds counts the times the worker's recovery loop brought the
+	// tunnel up (NoteTunnelRebuilt).
+	rebuilds atomic.Uint64
 }
 
 var (
-	_ applier.System        = (*KernelSystem)(nil)
-	_ applier.GluetunSystem = (*KernelSystem)(nil)
+	_ applier.System         = (*KernelSystem)(nil)
+	_ applier.GluetunSystem  = (*KernelSystem)(nil)
+	_ applier.TunnelRebuilds = (*KernelSystem)(nil)
 )
+
+// NoteTunnelRebuilt records that the recovery loop brought the tunnel up; the
+// applier checks a rebuilt tunnel once it has a handshake.
+func (k *KernelSystem) NoteTunnelRebuilt() { k.rebuilds.Add(1) }
+
+// TunnelRebuilds is how many times the recovery loop brought the tunnel up.
+func (k *KernelSystem) TunnelRebuilds() uint64 { return k.rebuilds.Load() }
 
 func (k *KernelSystem) exitIf() string    { return k.S.Routing.ExitIf }
 func (k *KernelSystem) overlayIf() string { return k.S.Routing.OverlayIf }

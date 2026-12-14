@@ -719,10 +719,13 @@ the probe's address and leave it running through every step below.
    interface up (within 5 seconds), until the provider's egress probe succeeds
    (within 30 seconds; 60 seconds on PIA), and until the record's
    `selection.outcome` is `verified` again (within 90 seconds). On Mullvad and
-   NordVPN the record can follow the traffic by up to 60 seconds, because a
-   recovered tunnel on its last peer waits for the next periodic check
-   ([limits](multi-provider.md#limits)); the 90-second bound covers that. Run
-   the loss once with each provider in use, switching again if you need to.
+   NordVPN the exit checks the recovered tunnel once it has a handshake, and
+   the log has `molebridge-exit: applier: the tunnel was brought up again;
+   checking now`; a tunnel with no handshake within 30 seconds waits for the
+   next periodic check, up to 60 seconds later
+   ([the check after a bring-up](architecture.md#the-tunnel)); the
+   90-second bound covers that. Run the loss once with each provider in use,
+   switching again if you need to.
 
 4. The [capture](#a-capture-on-the-host-interface) must print nothing during
    each switch and each tunnel loss. A packet there is an unsafe sample and

@@ -8,6 +8,14 @@ import (
 	"github.com/irashack/molebridge/internal/rtnl"
 )
 
+// TunnelRebuilds is offered by a System whose worker keeps the tunnel up
+// itself (the native backend's KernelSystem): how many times its recovery
+// loop has brought the tunnel up, the first time at start included. A
+// System without that loop (gluetun's) doesn't implement it.
+type TunnelRebuilds interface {
+	TunnelRebuilds() uint64
+}
+
 // System is everything the applier needs from the machine. The applier never
 // executes anything: the Python applier shelled out through `self.run([...])`
 // (ip, wg, nft, curl, cat) and each kind of call is one method here.

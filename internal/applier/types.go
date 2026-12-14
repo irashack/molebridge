@@ -37,6 +37,15 @@ const (
 	// registrations can lapse.
 	StallSec   = 10
 	StallBytes = 1024
+	// RebuildCheckWithinSec and RebuildCheckSpacingSec: a tunnel the
+	// worker's recovery loop brought up again is checked at once when it
+	// has a handshake within RebuildCheckWithinSec of the pass that saw it
+	// (watchRebuild), else at the periodic check. Such a check runs at most
+	// once per rebuild and never within RebuildCheckSpacingSec of the last
+	// one, so a link that keeps disappearing doesn't turn into a stream of
+	// requests to the provider's check service.
+	RebuildCheckWithinSec  = 30
+	RebuildCheckSpacingSec = 30
 	// HandshakeInitiationBytes is a WireGuard handshake initiation's size,
 	// fixed by the protocol; a peer's receive counter counts each one it
 	// gets, as it counts data (Finding.Quiet).
