@@ -111,6 +111,12 @@ type Request struct {
 	// ConnectTimeout bounds connecting; DefaultConnectTimeout when zero.
 	ConnectTimeout time.Duration
 
+	// Dial, when set, opens every connection instead of the request's own
+	// dialer: the address, family, interface, mark, resolvers and connect
+	// timeout are then its business. The exchange child, which holds no
+	// capability, takes the connections its supervisor opens this way.
+	Dial func(ctx context.Context) (net.Conn, error)
+
 	// AllowHTTP accepts an http URL too (curl --proto =http,https).
 	AllowHTTP bool
 	// AnyStatus returns the answer whatever its status instead of failing
@@ -199,6 +205,9 @@ func (Client) Fetch(ctx context.Context, req Request) (Response, error) {
 		// --noproxy '*': the environment's proxy settings never apply.
 		Proxy: nil,
 		DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
+			if req.Dial != nil {
+				return req.Dial(ctx)
+			}
 			if req.ConnectAddr != "" {
 				address = req.ConnectAddr
 			}
@@ -306,4 +315,21 @@ func dialResolved(ctx context.Context, dialer, lookup *net.Dialer, servers []str
 		}
 	}
 	return nil, err
+}
+
+// DialMarked opens a TCP connection to address ("host:port") whose socket,
+// and the sockets of the name lookup, carry mark (SO_MARK, which takes
+// CAP_NET_ADMIN), as Fetch does for a request with SocketMark and
+// MarkResolver. timeout bounds the connection attempt (DefaultConnectTimeout
+// when zero).
+func DialMarked(ctx context.Context, address string, mark uint32, timeout time.Duration) (net.Conn, error) {
+	if timeout <= 0 {
+		timeout = DefaultConnectTimeout
+	}
+	dialer := &net.Dialer{Timeout: timeout, Control: bindControl("", mark)}
+	if mark != 0 {
+		lookup := &net.Dialer{Timeout: timeout, Control: bindControl("", mark)}
+		dialer.Resolver = &net.Resolver{PreferGo: true, Dial: lookup.DialContext}
+	}
+	return dialer.DialContext(ctx, "tcp", address)
 }

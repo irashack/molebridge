@@ -2638,7 +2638,10 @@ sequenceDiagram
   outside the worker, so a slow or hostile exchange can't delay the routing
   loops, and outside the lease, so its failure stops nothing: the supervisor
   starts it again, and the exit keeps routing on its last request. Its
-  environment holds its own settings and nothing else. The stop sequence
+  environment holds its own settings and nothing else. It holds no
+  capabilities, and the supervisor opens its marked connections for it. Where
+  the kernel has Landlock it reads only the published files and writes only
+  its request directory ([confinement](exchange.md#how-the-exits-child-is-confined)). The stop sequence
   signals it with NetBird and the worker, without waiting for it.
 - **The panel's side is its own container**, the `exchange` role, so the
   exits' tokens and the writer of the copies stay out of the panel. It runs

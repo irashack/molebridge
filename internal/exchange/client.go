@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -40,7 +41,11 @@ type Client struct {
 	// SocketMark marks every connection and its name lookup, so the requests
 	// take the exit's host path (the control mark).
 	SocketMark uint32
-	Fetch      Fetcher
+	// Dial, when set, opens every connection to the exchange instead
+	// (netx.Request.Dial): the exit's supervisor opens them, marked, for a
+	// child that holds no capability. SocketMark is then unused.
+	Dial  func(ctx context.Context) (net.Conn, error)
+	Fetch Fetcher
 	// Now is the wall clock sent in SentAtHeader (time.Now when nil).
 	Now func() time.Time
 }
@@ -82,6 +87,7 @@ func (c *Client) request(method, path string, body []byte, maxBytes int64, timeo
 		URL: strings.TrimRight(c.URL, "/") + "/v1/exits/" + url.PathEscape(c.ExitID) + path, Method: method,
 		Header: header, Body: body, MaxBytes: maxBytes, Timeout: timeout, AllowHTTP: true, AnyStatus: true,
 		RootCAs: c.RootCAs, ServerName: c.ServerName, SocketMark: c.SocketMark, MarkResolver: c.SocketMark != 0,
+		Dial: c.Dial,
 	}
 }
 

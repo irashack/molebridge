@@ -13,6 +13,14 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
   connections and says why in `proxy.json` (Switchyard's reason
   `tunnel-interface`). Upgrade the exit with the proxy: a proxy refuses
   every connection through an exit that names no tunnel interface.
+- The network exchange's client, the exit's child process, now runs
+  confined: it drops every capability and sets no_new_privs, takes its
+  marked connections from the exit's supervisor instead of opening them,
+  and where the kernel has Landlock may read only the published files and
+  write only `state/panel/` ([confinement](docs/exchange.md#how-the-exits-child-is-confined)).
+  The exit logs what it got at each start of the child. Without
+  `DAC_OVERRIDE`, the child needs `state/panel/` writable by the exit's own
+  user, as a directory the exit made is.
 
 ## 0.14.8 — 2026-12-14
 

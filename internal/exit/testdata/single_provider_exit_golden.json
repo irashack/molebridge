@@ -12,7 +12,7 @@
       "EXCHANGE_EXIT_ID=exit-1",
       "EXCHANGE_TOKEN=tttttttttttttttttttttttttttttttt",
       "EXCHANGE_URL=https://exchange.example.net/",
-      "MOLEBRIDGE_EXCHANGE_MARK=0",
+      "MOLEBRIDGE_EXCHANGE_BROKER=3",
       "PATH=/usr/local/bin:/usr/bin:/bin",
       "PROVIDER=mullvad",
       "STATE_DIR=\u003cdir\u003e/state"
@@ -36,7 +36,7 @@
       "EXCHANGE_EXIT_ID=exit-1",
       "EXCHANGE_TOKEN=tttttttttttttttttttttttttttttttt",
       "EXCHANGE_URL=https://exchange.example.net/",
-      "MOLEBRIDGE_EXCHANGE_MARK=0",
+      "MOLEBRIDGE_EXCHANGE_BROKER=3",
       "PATH=/usr/local/bin:/usr/bin:/bin",
       "PROVIDER=mullvad",
       "STATE_DIR=\u003cdir\u003e/state"
@@ -59,7 +59,7 @@
       "EXCHANGE_EXIT_ID=exit-1",
       "EXCHANGE_TOKEN=tttttttttttttttttttttttttttttttt",
       "EXCHANGE_URL=https://exchange.example.net/",
-      "MOLEBRIDGE_EXCHANGE_MARK=0",
+      "MOLEBRIDGE_EXCHANGE_BROKER=3",
       "PATH=/usr/local/bin:/usr/bin:/bin",
       "PROVIDER=nordvpn",
       "STATE_DIR=\u003cdir\u003e/state"
@@ -83,7 +83,7 @@
       "EXCHANGE_EXIT_ID=exit-1",
       "EXCHANGE_TOKEN=tttttttttttttttttttttttttttttttt",
       "EXCHANGE_URL=https://exchange.example.net/",
-      "MOLEBRIDGE_EXCHANGE_MARK=0",
+      "MOLEBRIDGE_EXCHANGE_BROKER=3",
       "PATH=/usr/local/bin:/usr/bin:/bin",
       "PROVIDER=nordvpn",
       "STATE_DIR=\u003cdir\u003e/state"
@@ -106,7 +106,7 @@
       "EXCHANGE_EXIT_ID=exit-1",
       "EXCHANGE_TOKEN=tttttttttttttttttttttttttttttttt",
       "EXCHANGE_URL=https://exchange.example.net/",
-      "MOLEBRIDGE_EXCHANGE_MARK=0",
+      "MOLEBRIDGE_EXCHANGE_BROKER=3",
       "PATH=/usr/local/bin:/usr/bin:/bin",
       "PROVIDER=pia",
       "STATE_DIR=\u003cdir\u003e/state"
@@ -130,7 +130,7 @@
       "EXCHANGE_EXIT_ID=exit-1",
       "EXCHANGE_TOKEN=tttttttttttttttttttttttttttttttt",
       "EXCHANGE_URL=https://exchange.example.net/",
-      "MOLEBRIDGE_EXCHANGE_MARK=0",
+      "MOLEBRIDGE_EXCHANGE_BROKER=3",
       "PATH=/usr/local/bin:/usr/bin:/bin",
       "PROVIDER=pia",
       "STATE_DIR=\u003cdir\u003e/state"

@@ -82,7 +82,7 @@ value that a release accepts stays accepted with the same meaning; a later
 release may accept more values, never fewer. The variables that
 [configuration](configuration.md#other-settings-the-compose-files-fix) calls
 internal to the supervisor or the tests (`MOLEBRIDGE_GENERATION`,
-`MOLEBRIDGE_EXCHANGE_MARK`, `MOLEBRIDGE_RTNL_NOTIFY_LOCKED`, the
+`MOLEBRIDGE_EXCHANGE_BROKER`, `MOLEBRIDGE_EXCHANGE_CONFINED`, `MOLEBRIDGE_RTNL_NOTIFY_LOCKED`, the
 `MOLEBRIDGE_DRILL_*` variables, `MOLEBRIDGE_PANEL_LISTEN`,
 `MOLEBRIDGE_PANEL_ISOLATION_CHECK`) are not on the list. The `.env` that
 [`molebridge init`](tools-reference.md#init) writes holds these same

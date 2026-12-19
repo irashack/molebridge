@@ -76,7 +76,7 @@ func TestExchangeEnvHoldsNoOtherSecret(t *testing.T) {
 			t.Fatalf("the exchange child's environment holds %s:\n%s", secret, env)
 		}
 	}
-	for _, want := range []string{"EXCHANGE_TOKEN=" + goodToken, "STATE_DIR=/state", "PROVIDER=mullvad", markEnv + "="} {
+	for _, want := range []string{"EXCHANGE_TOKEN=" + goodToken, "STATE_DIR=/state", "PROVIDER=mullvad", brokerEnv + "=3"} {
 		if !strings.Contains(env, want) {
 			t.Fatalf("missing %s:\n%s", want, env)
 		}

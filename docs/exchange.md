@@ -9,9 +9,9 @@ It changes nothing about the guarantee of the way in it runs beside. The exit
 still serves no HTTP: it makes outbound requests only, from a child process
 whose environment holds none of the exit's secrets except its own exchange
 token, and the panel still only writes the name of the server you picked.
-The child runs as the exit's user, with the exit's capabilities and mounts,
-so it could read what the exit can (the tunnel config, the credentials):
-treat it as part of the exit, not as a separately confined process.
+Since 0.14.9 the child is confined ([below](#how-the-exits-child-is-confined)):
+it holds no capabilities, and on a kernel with Landlock it can read only the
+exit's published files and write only its request directory.
 
 ## Status
 
@@ -102,10 +102,44 @@ before 0.14.8, for all of these settings.
 
 The exchange client's connections carry the control mark, so they take the
 exit's host path, as the provider downloads do. It gets only its own
-settings, the state directory, the provider and the mark: never the tunnel
-key, the provider's login, the setup key or the Gatus token. When it ends,
-the supervisor starts it again after a second, doubling to a minute; nothing
+settings, the state directory and the provider: never the tunnel key, the
+provider's login, the setup key or the Gatus token. When it ends, the
+supervisor starts it again after a second, doubling to a minute; nothing
 else stops.
+
+#### How the exit's child is confined
+
+The child handles what the exchange answers, so it runs with as little as
+it needs. Before its first request it confines itself and starts again:
+
+- **No capabilities.** The exit's `NET_ADMIN`, `NET_RAW` and
+  `DAC_OVERRIDE` are dropped from every set, and no_new_privs is set, so
+  nothing it runs can gain them back. It can't change routing or the
+  firewall, and it can't read another process's memory or environment.
+- **Only the supervisor's connections.** Marking a socket takes
+  `NET_ADMIN`, so the supervisor opens each connection, marked, to
+  `EXCHANGE_URL`'s host and port only, and hands the connected socket to the
+  child. The child names no address and does no name lookup of its own.
+- **Landlock**, where the kernel has it (Linux 5.13 and later, with a
+  seccomp policy that allows it; Docker's, Podman's and Kubernetes' default
+  policies do on current releases). The child may read only
+  `state/applier/` (the published files), its own program (and the system libraries a dynamically linked build loads), `EXCHANGE_CA_FILE`,
+  the system's TLS roots and the time zones. It may write only
+  `state/panel/`, its request directory. From Linux 6.7 it can open no TCP
+  connection of its own, from 6.12 it can't signal processes outside its
+  own domain, and on kernels with Landlock ABI 9 it can't connect to the
+  exit's UNIX sockets.
+
+The exit's log says which it got, at each start of the child:
+`molebridge-exit: exchange: confined: no capabilities, no new privileges,
+Landlock ABI 4: files limited to the allowed paths, no TCP of its own`.
+Without Landlock it says `Landlock off (<why>)`, and the child can still
+read any file the exit's user can read in the container. The child keeps
+the exit's user: the exit holds no `SETUID` or `SETGID` to give it another.
+Since it holds no `DAC_OVERRIDE`, `state/panel/` must be writable by the
+exit's user itself. A directory the exit created is. One you made as another
+user is not: its rounds then fail with `permission denied` until you
+`chown` it to the exit's user.
 
 The client writes `desired.json` only when the panel's request differs from
 the one there, after checking it as the exit itself does, and never deletes
