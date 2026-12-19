@@ -67,7 +67,15 @@ func stageConfine() {
 		os.Stdout.WriteString("thread: " + err.Error())
 		os.Exit(4)
 	}
-	env := append(os.Environ(), stageEnv+"=confined", "REPORT="+r.String())
+	// Getenv takes the first of two equal names, so the stage is replaced,
+	// not appended.
+	var env []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, stageEnv+"=") {
+			env = append(env, kv)
+		}
+	}
+	env = append(env, stageEnv+"=confined", "REPORT="+r.String())
 	err = syscall.Exec(self, os.Args, env)
 	os.Stdout.WriteString("exec: " + err.Error())
 	os.Exit(5)
