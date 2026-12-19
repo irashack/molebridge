@@ -6,6 +6,11 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+## 0.14.9 — unreleased
+
+Upgrade from 0.14.8 by moving to the new image;
+what changed is below.
+
 - The proxy admits a connection only while `TUNNEL_INTERFACE` is the exit's
   tunnel: the exit's status record now names its tunnel interface
   (`tunnel_interface`), and the proxy checks that name and that the link is
