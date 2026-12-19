@@ -56,6 +56,17 @@ provider, and a multi-provider exit ([below](#settings)).
   as `molebridge status` judges it), new connections are refused: SOCKS
   reply `0x01`, HTTP `503`. Open ones are left alone; a stopped tunnel fails
   them by itself.
+- New connections are refused the same way unless `TUNNEL_INTERFACE` is the
+  exit's tunnel: the exit's `result.json` must name it as its
+  `tunnel_interface`, and the link by that name must exist and be a WireGuard
+  interface. The proxy looks the link up over netlink, which needs no
+  capability, at most once a second, so a link that goes or is replaced
+  closes admission within a second. A mistaken name, such as the host's
+  uplink or NetBird's interface, is refused rather than carrying every
+  connection, and `proxy.json` says why (`Refusing new connections:
+  TUNNEL_INTERFACE eth0 is not the exit's tunnel interface, mullvad.`). An
+  exit older than the proxy names no tunnel interface, so the proxy refuses
+  every connection until the exit is upgraded too.
 - It runs with no capabilities, a read-only root and a non-root user, and
   refuses to start as root or with any capability.
 
@@ -138,7 +149,7 @@ Docker form is not recorded in [testing](testing.md).
 | Setting | Default | Purpose |
 |---|---|---|
 | `PROVIDER` | required | `mullvad`, `pia` or `nordvpn`, the exit's. Anything else is refused at start. Compose passes the exit's. |
-| `TUNNEL_INTERFACE` | required | The exit's tunnel interface; every connection is bound to it. Compose passes the exit's `EXIT_IF`. |
+| `TUNNEL_INTERFACE` | required | The exit's tunnel interface; every connection is bound to it, and none is admitted unless the exit's record names it and it is a WireGuard link ([above](#how-it-keeps-the-guarantee)). Compose passes the exit's `EXIT_IF`. |
 | `PROXY_LISTEN` | `127.0.0.1:1080` | An IP address and a port ([below](#where-it-listens)). |
 | `PROXY_PASSWORD_FILE` | required | The password file, an absolute path. Compose mounts `secrets/proxy` and sets `/run/secrets/proxy/password`. |
 | `PROXY_MAX_CONNS` | `512` | The most client connections open at once, 1 to 65535. One more is closed before anything is read. |
@@ -370,7 +381,8 @@ docker compose exec proxy molebridge status --proxy
 ```
 
 prints the guarantee, `state:` (`ok` serving, `refusing` while the exit's
-verdict isn't `ok`, `degraded` while the proxy listens but has no usable
+verdict isn't `ok`, reason `tunnel-not-ok`, or while `TUNNEL_INTERFACE` isn't
+the exit's tunnel, reason `tunnel-interface`, `degraded` while the proxy listens but has no usable
 server, `failed` when the listener is down, `unknown` for a missing,
 malformed or stale record, over 30 seconds old), its reasons, the proxy's
 message, the exit's verdict as the proxy last saw it, `usable servers: <n> of

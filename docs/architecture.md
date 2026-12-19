@@ -1205,7 +1205,8 @@ looks like this (`at` values shortened):
     "app_attachment":     {"state": "n/a"}
   },
   "egress_ip": "203.0.113.7", "egress_ips": {"4": "203.0.113.7", "6": "2001:db8::7"},
-  "egress_city": "Gothenburg", "egress_country": "Sweden"
+  "egress_city": "Gothenburg", "egress_country": "Sweden",
+  "tunnel_interface": "mullvad"
 }
 ```
 
@@ -1235,6 +1236,10 @@ it is: `source` as in [requests and switching](#requests-and-switching),
 otherwise `verified`, `applied-unverified`, `pending`, `rejected` or
 `mutation-failed`), the number of changes made for this target, the target,
 and the next automatic action (`recheck` or `reapply`) with its time.
+Since 0.14.9 every record the exit's applier publishes names the tunnel's
+interface (`EXIT_IF`) as `tunnel_interface`; the [proxy](proxy.md#how-it-keeps-the-guarantee)
+admits connections only through the interface named there. The starting and
+lapse records, whose verdict is never `ok`, may lack it.
 Provider fields come on top: PIA's `port_forward`, `forwarded_port` and
 `port_forward_error`, and gluetun's `server_list_update`. Since 0.10.1 an
 `applying` record published while a lapsed PIA registration is registered

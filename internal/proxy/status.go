@@ -37,7 +37,7 @@ func (s *server) statusRecord(status, message string) (validate.Obj, string) {
 		benched = benched[:maxBenchedListed]
 	}
 	var sig strings.Builder
-	sig.WriteString(status + "\x00" + tunnel.Verdict + "\x00" + tunnel.Unreadable + "\x00" + strconv.Itoa(len(servers)))
+	sig.WriteString(status + "\x00" + tunnel.Verdict + "\x00" + tunnel.Unreadable + "\x00" + tunnel.Refusal + "\x00" + strconv.Itoa(len(servers)))
 	list := make([]any, 0, len(benched))
 	for _, b := range benched {
 		until := validate.FormatTime(b.BenchedUntil)
@@ -121,11 +121,12 @@ func shortReason(reason string) string {
 }
 
 // servingStatus is the status while the listener is up: refusing while the
-// exit's verdict isn't ok, degraded while no server can carry a connection
+// exit's verdict isn't ok or the tunnel interface is refused (LinkGate), degraded while no server can carry a connection
 // (the Upstream knows none, or every one it knows is benched), so that every
 // request would fail, and ok otherwise.
 func (s *server) servingStatus() (string, string) {
-	if t := s.cfg.Tunnel(); t.Verdict != "ok" {
+	t := s.cfg.Tunnel()
+	if t.Verdict != "ok" {
 		v := t.Verdict
 		if v == "" {
 			v = "unknown"
@@ -134,6 +135,9 @@ func (s *server) servingStatus() (string, string) {
 			return "refusing", "Refusing new connections: the exit's verdict is " + v + ": " + shortReason(t.Unreadable) + "."
 		}
 		return "refusing", "Refusing new connections: the exit's verdict is " + v + "."
+	}
+	if t.Refusal != "" {
+		return "refusing", "Refusing new connections: " + t.Refusal + "."
 	}
 	servers := s.cfg.Upstream.Servers()
 	if len(servers) == 0 {

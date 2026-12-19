@@ -69,6 +69,7 @@
   },
   "egress_city": null,
   "egress_country": null,
+  "tunnel_interface": "pia",
   "forwarded_port": 43210,
   "port_forward": true,
   "port_forward_error": null,

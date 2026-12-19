@@ -6,6 +6,14 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+- The proxy admits a connection only while `TUNNEL_INTERFACE` is the exit's
+  tunnel: the exit's status record now names its tunnel interface
+  (`tunnel_interface`), and the proxy checks that name and that the link is
+  a WireGuard interface, at most a second old. Otherwise it refuses new
+  connections and says why in `proxy.json` (Switchyard's reason
+  `tunnel-interface`). Upgrade the exit with the proxy: a proxy refuses
+  every connection through an exit that names no tunnel interface.
+
 ## 0.14.8 — 2026-12-14
 
 Upgrade from 0.14.7 by moving to the new image;

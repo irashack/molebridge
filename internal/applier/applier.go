@@ -744,6 +744,12 @@ func (a *Applier) publishRecord(status, message, server string, checks, fields v
 		"configured_server", orNull(truncateChars(a.configuredServer, ServerReportChars)),
 		"request_id", requestID, "selection", a.selectionRecord(), "checks", checks,
 		"egress_ip", nil, "egress_ips", validate.Obj{}, "egress_city", nil, "egress_country", nil)...)
+	if a.exit.ExitIf != "" {
+		// The tunnel's interface, by name: a proxy in the exit's namespace
+		// admits a connection only while its TUNNEL_INTERFACE is this one
+		// (docs/proxy.md).
+		members = members.Set("tunnel_interface", a.exit.ExitIf)
+	}
 	if moved := a.movedRecord(); moved != nil {
 		// The requested server left the provider's catalogue and the exit
 		// runs another in the same city: readers accept that server for the

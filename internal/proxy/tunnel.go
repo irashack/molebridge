@@ -9,6 +9,7 @@ import (
 
 	"github.com/irashack/molebridge/internal/jsonfile"
 	"github.com/irashack/molebridge/internal/state"
+	"github.com/irashack/molebridge/internal/tunneldial"
 	"github.com/irashack/molebridge/internal/validate"
 	"github.com/irashack/molebridge/internal/verdict"
 )
@@ -22,7 +23,17 @@ type TunnelState struct {
 	// the reason: permission denied, missing, too large), "" when it was
 	// read. The verdict is then "unknown".
 	Unreadable string
+	// Interface is the tunnel interface the exit's record names
+	// (tunnel_interface), "" when it names none or no valid one.
+	Interface string
+	// Refusal says why the proxy's tunnel interface is refused while the
+	// verdict is ok (LinkGate), "" when it is not refused.
+	Refusal string
 }
+
+// Admits reports whether a connection may be opened: the exit's verdict is
+// ok and nothing refuses the tunnel interface.
+func (t TunnelState) Admits() bool { return t.Verdict == "ok" && t.Refusal == "" }
 
 // resultMaxBytes is the bound every reader of result.json uses
 // (applier.ResultMaxBytes).
@@ -53,6 +64,9 @@ func TunnelFromResult(exit verdict.ExitConfig, result any, now time.Time) Tunnel
 	if record, ok := result.(map[string]any); ok {
 		if server, ok := record["server"].(string); ok && state.ValidServerName(server, exit.Provider) {
 			t.Server = server
+		}
+		if name, ok := record["tunnel_interface"].(string); ok && tunneldial.ValidInterfaceName(name) {
+			t.Interface = name
 		}
 		if _, ok := validate.ParseTime(record["checked_at"]); ok {
 			t.CheckedAt = record["checked_at"].(string)
@@ -110,5 +124,61 @@ func ResultGate(path string, exit verdict.ExitConfig, now func() time.Time) func
 			readAt = t
 		}
 		return last
+	}
+}
+
+// linkGateEvery is how often LinkGate looks the tunnel interface up again.
+const linkGateEvery = time.Second
+
+// LinkGate is a Config.Tunnel that admits connections only while the proxy's
+// tunnel interface (want, TUNNEL_INTERFACE, which every connection is bound
+// to) is the exit's: the exit's record names it as its tunnel interface, and
+// the link by that name exists and is a WireGuard interface (kind, which
+// gives a link's kind, such as "wireguard"; an error when it is missing). A
+// mistaken name, such as the host's uplink or NetBird's interface, would
+// otherwise send every connection out that way while the exit's verdict is
+// ok. inner gives the exit's verdict (ResultGate); the link is looked up at
+// most once a second, and while it is refused the state carries the reason
+// in Refusal. A nil now is time.Now.
+func LinkGate(inner func() TunnelState, want string, kind func(name string) (string, error), now func() time.Time) func() TunnelState {
+	if now == nil {
+		now = time.Now
+	}
+	var (
+		mu       sync.Mutex
+		linkErr  string
+		lookedAt time.Time
+	)
+	return func() TunnelState {
+		t := inner()
+		if t.Verdict != "ok" {
+			return t
+		}
+		if t.Interface != want {
+			if t.Interface == "" {
+				t.Refusal = "the exit's record names no tunnel interface (an exit older than the proxy?), so TUNNEL_INTERFACE " + want + " can't be shown to be its tunnel"
+			} else {
+				t.Refusal = "TUNNEL_INTERFACE " + want + " is not the exit's tunnel interface, " + t.Interface
+			}
+			return t
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		at := now()
+		if lookedAt.IsZero() || at.Sub(lookedAt) >= linkGateEvery || at.Before(lookedAt) {
+			linkErr = ""
+			switch k, err := kind(want); {
+			case err != nil:
+				linkErr = "TUNNEL_INTERFACE " + want + " can't be looked up: " + shortReason(err.Error())
+			case k != "wireguard":
+				if k == "" {
+					k = "none"
+				}
+				linkErr = "TUNNEL_INTERFACE " + want + " is not a WireGuard interface (its kind is " + shortReason(k) + ")"
+			}
+			lookedAt = at
+		}
+		t.Refusal = linkErr
+		return t
 	}
 }

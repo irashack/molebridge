@@ -558,3 +558,20 @@ func portOf(t transport) uint32 {
 // PortID is the netlink port id of the request socket (0 if unknown): the
 // notifications of this Conn's own changes carry it as Event.Pid.
 func (c *Conn) PortID() uint32 { return c.pid.Load() }
+
+// LookupLink reads one interface of the calling thread's network namespace
+// over a request socket of its own, closed before it returns: no change
+// subscription, and no capability needed. A missing one is an error for
+// which IsNotExist is true.
+func LookupLink(name string) (Link, error) {
+	o := Options{}
+	c := &Conn{opts: o, dial: func() (transport, error) { return dialNetlink(o) }, timeout: DefaultTimeout}
+	t, err := c.dial()
+	if err != nil {
+		return Link{}, err
+	}
+	c.t = t
+	c.pid.Store(portOf(t))
+	defer c.Close()
+	return c.LinkByName(name)
+}

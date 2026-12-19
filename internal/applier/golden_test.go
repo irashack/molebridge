@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/irashack/molebridge/internal/validate"
@@ -130,7 +131,15 @@ func TestRecordsMatchThePythonApplierByteForByte(t *testing.T) {
 				t.Fatalf("%s: no golden record", name)
 			}
 			a, r := run(t)
-			if got := recordText(t, a, r); got != normalized(want) {
+			got := recordText(t, a, r)
+			// The Python applier wrote no tunnel_interface: every record
+			// names the tunnel's interface since, after the members it did
+			// write and before the provider's own.
+			member := `, "tunnel_interface": "` + a.exit.ExitIf + `"`
+			if strings.HasPrefix(got, `{"schema"`) && (a.exit.ExitIf == "" || !strings.Contains(got, member)) {
+				t.Errorf("%s: no %s member", name, member[2:])
+			}
+			if got = strings.Replace(got, member, "", 1); got != normalized(want) {
 				t.Errorf("%s differs:\n go: %s\npy: %s", name, got, normalized(want))
 			}
 		})

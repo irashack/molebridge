@@ -385,7 +385,10 @@ func runProxy(ctx context.Context, s proxySettings, stderr io.Writer) int {
 		Upstream:          upstream,
 		// No kind: the exit's record states it (an overlay exit or a native
 		// sidecar), and the provider is held to PROVIDER.
-		Tunnel:     proxy.ResultGate(filepath.Join(applier, "result.json"), verdict.ExitConfig{Provider: s.Provider}, nil),
+		// The exit's record must also name TUNNEL_INTERFACE as its tunnel,
+		// and the link must be a WireGuard interface (proxy.LinkGate).
+		Tunnel: proxy.LinkGate(proxy.ResultGate(filepath.Join(applier, "result.json"), verdict.ExitConfig{Provider: s.Provider}, nil),
+			s.TunnelInterface, tunneldial.LinkKind, nil),
 		Provider:   s.Provider,
 		StatusPath: proxyStatusPath(s.StateDir),
 		Logf:       logf,

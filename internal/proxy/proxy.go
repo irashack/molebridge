@@ -92,8 +92,9 @@ type Config struct {
 	// request read.
 	HandshakeTimeout time.Duration
 	Upstream         Upstream
-	// Tunnel is the exit's verdict now (ResultGate); new connections are
-	// refused while its Verdict is not "ok".
+	// Tunnel is the exit's verdict now (ResultGate, under LinkGate); new
+	// connections are refused while it does not admit them
+	// (TunnelState.Admits).
 	Tunnel func() TunnelState
 	// Provider is the exit's provider, for the status record.
 	Provider string
@@ -383,7 +384,7 @@ func (s *server) handle(ctx context.Context, conn net.Conn) {
 	// and the reply gets a fresh one.
 	_ = conn.SetDeadline(time.Time{})
 	replyDeadline := func() { _ = conn.SetWriteDeadline(time.Now().Add(s.cfg.HandshakeTimeout)) }
-	if t := s.cfg.Tunnel(); t.Verdict != "ok" {
+	if t := s.cfg.Tunnel(); !t.Admits() {
 		replyDeadline()
 		h.refuse(nil)
 		s.failed.Add(1)
