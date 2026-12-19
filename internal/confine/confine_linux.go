@@ -121,7 +121,7 @@ func ABI() (int, error) {
 		case unix.ENOSYS:
 			return 0, errors.New("the kernel has no Landlock")
 		case unix.EOPNOTSUPP:
-			return 0, errors.New("Landlock is turned off in this kernel")
+			return 0, errors.New("this kernel has Landlock turned off")
 		case unix.EPERM:
 			return 0, errors.New("the container's seccomp policy refuses Landlock")
 		}
