@@ -157,6 +157,11 @@ func readProxyRecord(r map[string]any) (ProxyVerdict, bool) {
 	case "refusing":
 		v.Label = "refusing"
 		v.Reasons = []string{"tunnel-not-ok"}
+		if tunnelVerdict == "ok" {
+			// The exit is fine; the proxy refuses its own tunnel interface
+			// (TUNNEL_INTERFACE isn't the exit's tunnel).
+			v.Reasons = []string{"tunnel-interface"}
+		}
 	case "degraded":
 		v.Label = "degraded"
 		v.Reasons = []string{"no-usable-servers"}

@@ -66,5 +66,6 @@
   },
   "egress_city": "City 0",
   "egress_country": "Exampleland",
+  "tunnel_interface": "wg0",
   "server_list_update": null
 }

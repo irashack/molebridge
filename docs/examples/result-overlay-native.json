@@ -74,6 +74,7 @@
   },
   "egress_city": "Example City",
   "egress_country": "Example",
+  "tunnel_interface": "mullvad",
   "routing_activity": {
     "events": 24,
     "events_lost": 0,

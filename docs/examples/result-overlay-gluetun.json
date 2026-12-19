@@ -69,6 +69,7 @@
   },
   "egress_city": "City 0",
   "egress_country": "Exampleland",
+  "tunnel_interface": "wg0",
   "routing_activity": {
     "events": 24,
     "events_lost": 0,

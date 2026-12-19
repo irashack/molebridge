@@ -14,7 +14,7 @@ import (
 var (
 	recordOrder = []string{"schema", "kind", "backend", "provider", "providers", "status", "message", "checked_at", "server",
 		"requested_server", "requested_provider", "configured_server", "request_id", "selection", "checks", "egress_ip", "egress_ips",
-		"egress_city", "egress_country"}
+		"egress_city", "egress_country", "tunnel_interface"}
 	selectionOrder = []string{"source", "outcome", "attempt", "target", "target_provider", "next_action", "next_action_at"}
 	checkOrder     = []string{"state", "at", "server", "tier", "expected_families", "families", "reason", "age_s", "fallback", "from", "by", "expires_at"}
 )
