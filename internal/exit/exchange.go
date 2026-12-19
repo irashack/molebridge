@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/irashack/molebridge/internal/confine"
 	"github.com/irashack/molebridge/internal/exchange"
 	"github.com/irashack/molebridge/internal/jsonfile"
 	"github.com/irashack/molebridge/internal/netx"
@@ -32,9 +33,22 @@ type ExchangeSettings struct {
 	TLSName string
 }
 
-// markEnv carries the control mark to the exchange child, which reads no
-// routing settings of its own.
-const markEnv = "MOLEBRIDGE_EXCHANGE_MARK"
+// brokerEnv tells the exchange child that its descriptor 3 is the
+// supervisor's dial broker (exchange_broker_linux.go): it opens no
+// connection of its own.
+const brokerEnv = "MOLEBRIDGE_EXCHANGE_BROKER"
+
+// brokerFD is the child's end of the dial broker's socket pair, its
+// descriptor 3.
+const brokerFD = 3
+
+// brokerDialTimeout bounds one connection the supervisor opens for the
+// exchange child.
+const brokerDialTimeout = 10 * time.Second
+
+// confinedEnv is set, to the confinement's report, when the exchange child
+// executes itself again once confined (exchange_confine.go).
+const confinedEnv = "MOLEBRIDGE_EXCHANGE_CONFINED"
 
 // loadExchange reads EXCHANGE_URL, EXCHANGE_EXIT_ID, EXCHANGE_TOKEN (from
 // secrets/applier.env, like GATUS_TOKEN), EXCHANGE_CA_FILE and
@@ -112,12 +126,13 @@ func plainRemote(raw string) bool {
 }
 
 // ExchangeEnv is the exchange child's environment: its own settings, where
-// the state is, the provider, the control mark and nothing else. It never sees
+// the state is, the provider, the descriptor of the supervisor's dial broker
+// and nothing else. It never sees
 // the tunnel key, the provider's credentials, NetBird's setup key or the
 // Gatus token.
 func ExchangeEnv(s *Settings) []string {
 	out := map[string]string{"PATH": "/usr/local/bin:/usr/bin:/bin", "STATE_DIR": s.StateDir, "PROVIDER": s.Provider,
-		markEnv: strconv.FormatUint(uint64(s.Routing.ControlMark), 10)}
+		brokerEnv: strconv.Itoa(brokerFD)}
 	for _, k := range []string{"EXCHANGE_URL", "EXCHANGE_EXIT_ID", "EXCHANGE_TOKEN", "EXCHANGE_CA_FILE", "EXCHANGE_TLS_NAME", "TZ"} {
 		if v, ok := s.Env[k]; ok {
 			out[k] = v
@@ -128,7 +143,10 @@ func ExchangeEnv(s *Settings) []string {
 
 // RunExchange is `molebridge exit --exchange`, the supervisor's exchange
 // child: it runs the client's rounds until SIGTERM. It touches no routing and
-// holds no lease; the supervisor restarts it when it ends.
+// holds no lease; the supervisor restarts it when it ends. It first confines
+// itself and executes itself again (confineExchange), then checks it holds
+// no capability, and takes every connection from the supervisor (descriptor
+// 3), so it holds no capability and opens no socket of its own.
 func RunExchange(environ []string, stderr io.Writer) int {
 	env := EnvMap(environ)
 	x, err := loadExchange(env)
@@ -136,13 +154,27 @@ func RunExchange(environ []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, prefix+"exchange: not configured")
 		return 1
 	}
-	mark, err := strconv.ParseUint(env[markEnv], 10, 32)
-	if err != nil {
-		fmt.Fprintln(stderr, prefix+"exchange: no control mark")
+	if env[brokerEnv] != strconv.Itoa(brokerFD) {
+		fmt.Fprintln(stderr, prefix+"exchange: started without the supervisor's connections")
 		return 1
 	}
-	c := &exchange.Client{URL: x.URL, ExitID: x.ExitID, Token: x.Token, StateDir: orDefault(env["STATE_DIR"], DefaultStateDir),
-		Provider: orDefault(env["PROVIDER"], "mullvad"), ServerName: x.TLSName, SocketMark: uint32(mark), Fetch: netx.Client{}.Fetch}
+	stateDir := orDefault(env["STATE_DIR"], DefaultStateDir)
+	report, confined := env[confinedEnv]
+	if !confined {
+		return confineExchange(environ, stateDir, x, stderr)
+	}
+	if err := confine.Check(); err != nil {
+		fmt.Fprintf(stderr, prefix+"exchange: refusing to run: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stderr, prefix+"exchange: confined: %s\n", report)
+	dialer, err := newBrokerDialer()
+	if err != nil {
+		fmt.Fprintf(stderr, prefix+"exchange: the supervisor's connections: %v\n", err)
+		return 1
+	}
+	c := &exchange.Client{URL: x.URL, ExitID: x.ExitID, Token: x.Token, StateDir: stateDir,
+		Provider: orDefault(env["PROVIDER"], "mullvad"), ServerName: x.TLSName, Dial: dialer.Dial, Fetch: netx.Client{}.Fetch}
 	if x.CAFile != "" {
 		if c.RootCAs, err = loadCA(x.CAFile); err != nil {
 			fmt.Fprintf(stderr, prefix+"exchange: EXCHANGE_CA_FILE: %v\n", err)
@@ -153,6 +185,23 @@ func RunExchange(environ []string, stderr io.Writer) int {
 	defer stop()
 	c.Run(ctx, func(format string, a ...any) { fmt.Fprintf(stderr, prefix+format+"\n", a...) })
 	return 0
+}
+
+// exchangeAddress is EXCHANGE_URL's "host:port", the only address the
+// supervisor connects to for the child; the scheme's port when it names none.
+func exchangeAddress(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	port := u.Port()
+	if port == "" {
+		port = "443"
+		if u.Scheme == "http" {
+			port = "80"
+		}
+	}
+	return net.JoinHostPort(u.Hostname(), port)
 }
 
 // exchangeRunner keeps the exchange child running: started once the worker

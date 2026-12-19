@@ -225,6 +225,7 @@ func TestSystemRigExchange(t *testing.T) {
 		r := newExchangeRig(t)
 		a, b := r.relays[0], r.relays[1]
 		p, x := r.bringUpExchange()
+		r.checkExchangeConfined(p)
 
 		// The link: fresh contact, the clocks agree.
 		l := r.link()
@@ -335,4 +336,56 @@ func TestSystemRigExchange(t *testing.T) {
 		p, _ := r.bringUpExchange()
 		drillFailedRetry(r, p)
 	})
+}
+
+// checkExchangeConfined checks the exit's exchange child (#4242 item 4): it
+// logged its confinement with Landlock on, and its process holds no
+// capability in any set and has no_new_privs, while the exit holds
+// NET_ADMIN. It is found by its command line and this rig's STATE_DIR.
+func (r *systemRig) checkExchangeConfined(p *exitProc) {
+	t := r.t
+	r.waitFor(10*time.Second, "the exchange child to log its confinement", func() bool {
+		return strings.Contains(p.out.String(), prefix+"exchange: confined: ")
+	})
+	logged := p.out.String()
+	line := logged[strings.Index(logged, prefix+"exchange: confined: "):]
+	line = line[:strings.IndexByte(line+"\n", '\n')]
+	if !strings.Contains(line, "no capabilities, no new privileges, Landlock ABI") || !strings.Contains(line, "no TCP of its own") {
+		t.Errorf("the exchange child's confinement: %s", line)
+	}
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, e := range entries {
+		pid := e.Name()
+		if _, err := strconv.Atoi(pid); err != nil {
+			continue
+		}
+		cmdline, _ := os.ReadFile("/proc/" + pid + "/cmdline")
+		environ, _ := os.ReadFile("/proc/" + pid + "/environ")
+		if !strings.Contains(string(cmdline), "exit\x00--exchange") ||
+			!slices.Contains(strings.Split(string(environ), "\x00"), "STATE_DIR="+r.stateDir) {
+			continue
+		}
+		found++
+		status, err := os.ReadFile("/proc/" + pid + "/status")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, field := range []string{"CapInh", "CapPrm", "CapEff", "CapAmb"} {
+			if !strings.Contains(string(status), field+":\t0000000000000000\n") {
+				t.Errorf("the exchange child (pid %s) holds capabilities:\n%s", pid, status)
+				break
+			}
+		}
+		if !strings.Contains(string(status), "NoNewPrivs:\t1\n") {
+			t.Errorf("the exchange child (pid %s) lacks no_new_privs:\n%s", pid, status)
+		}
+	}
+	if found != 1 {
+		t.Errorf("%d exchange children for this rig, want 1", found)
+	}
+	t.Logf("exchange child: %s", strings.TrimPrefix(line, prefix))
 }

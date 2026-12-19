@@ -117,8 +117,9 @@ one group read the published files
 ([readers in another group](#readers-in-another-group)).
 `MOLEBRIDGE_PANEL_LISTEN` replaces the panel's listen address, `0.0.0.0:8080`,
 for its tests; Compose never sets it. `MOLEBRIDGE_GENERATION`,
-`MOLEBRIDGE_EXCHANGE_MARK` (the control mark the supervisor hands the exchange
-client), `MOLEBRIDGE_RTNL_NOTIFY_LOCKED` and `MOLEBRIDGE_DRILL_CPUPROFILE` are
+`MOLEBRIDGE_EXCHANGE_BROKER` and `MOLEBRIDGE_EXCHANGE_CONFINED` (how the
+supervisor hands the exchange client its connections, and the client's
+confinement), `MOLEBRIDGE_RTNL_NOTIFY_LOCKED` and `MOLEBRIDGE_DRILL_CPUPROFILE` are
 internal to the supervisor and the test drills, and `MOLEBRIDGE_DRILL_FAILOVER_AFTER`,
 `MOLEBRIDGE_DRILL_FAILOVER_RETURN`, `MOLEBRIDGE_DRILL_FAILOVER_TRACE` and
 `MOLEBRIDGE_DRILL_PIA_CA` are read only by binaries built with the `drill` tag

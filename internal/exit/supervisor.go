@@ -1,9 +1,11 @@
 package exit
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/irashack/molebridge/internal/bootclock"
 	"github.com/irashack/molebridge/internal/jsonfile"
+	"github.com/irashack/molebridge/internal/netx"
 	"github.com/irashack/molebridge/internal/proc"
 	"github.com/irashack/molebridge/internal/validate"
 )
@@ -321,9 +324,21 @@ func (s *Supervisor) startExchange() {
 	}
 	env := ExchangeEnv(s.s)
 	args := append([]string{"molebridge"}, s.c.ExchangeArgs...)
+	// The child holds no capability, so the supervisor opens its
+	// connections, with the control mark, to EXCHANGE_URL's host and port
+	// only, and hands them over (exchange_broker_linux.go).
+	address, mark := exchangeAddress(s.s.Exchange.URL), s.s.Routing.ControlMark
+	dial := func(ctx context.Context) (net.Conn, error) {
+		return netx.DialMarked(ctx, address, mark, brokerDialTimeout)
+	}
 	s.exchange = newExchangeRunner(func() (*proc.Process, error) {
+		broker, err := newDialBroker(dial)
+		if err != nil {
+			return nil, err
+		}
+		defer broker.Close()
 		return s.reap.Start(proc.Spec{Path: s.c.Self, Args: args, Env: env,
-			Stderr: osStderr(s.c.Stderr), Stdout: osStderr(s.c.Stderr)})
+			Stderr: osStderr(s.c.Stderr), Stdout: osStderr(s.c.Stderr), ExtraFiles: []*os.File{broker}})
 	}, s.logf)
 	go s.exchange.Run()
 }

@@ -657,6 +657,11 @@ The acceptance drill `network-exchange` is all of these, on Kubernetes:
   request on its first round and returns to that server.
 - **A wrong token:** the exit logs the 401 line, the panel shows the exit as
   unreachable, and nothing is written on the panel's side.
+- **The child's confinement** (since 0.14.9): the exit logs `exchange:
+  confined: no capabilities, no new privileges, Landlock ABI <n>` at each
+  start of the child, and the child's `/proc/<pid>/status` shows `CapInh`,
+  `CapPrm`, `CapEff` and `CapAmb` all zero and `NoNewPrivs: 1`. `Landlock
+  off` instead is a host without Landlock: record it.
 - **In the gluetun form and a native sidecar,** if you run them this way:
   the exchange child reaches the exchange by the host path, and an
   application in the namespace can't use that path: its connections to the
