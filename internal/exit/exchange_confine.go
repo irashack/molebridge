@@ -53,6 +53,8 @@ func confineExchange(environ []string, stateDir string, x *ExchangeSettings, std
 	if x.CAFile != "" {
 		paths = append(paths, confine.Path{Path: x.CAFile})
 	}
+	// A build with cgo is linked dynamically: its loader and libraries.
+	paths = append(paths, confine.Libraries()...)
 	for _, p := range exchangeReadPaths {
 		paths = append(paths, confine.Path{Path: p})
 	}

@@ -19,8 +19,20 @@ type Path struct {
 	// directory, besides reading them. Otherwise it may only read files (and
 	// list a directory).
 	Write bool
-	// Exec lets it execute the file (the program the caller executes next).
+	// Exec lets it execute the file (the program the caller executes next),
+	// or the files in the directory.
 	Exec bool
+}
+
+// Libraries are the directories a dynamically linked program's loader and
+// shared libraries come from, to allow with Exec beside the program: public
+// files. A static program needs none, and missing ones get no rule.
+func Libraries() []Path {
+	var paths []Path
+	for _, d := range []string{"/lib", "/lib64", "/usr/lib", "/usr/lib64"} {
+		paths = append(paths, Path{Path: d, Exec: true})
+	}
+	return paths
 }
 
 // Report says what Thread put in place.
@@ -196,6 +208,9 @@ func addPath(ruleset int, p Path, handled uint64) error {
 	allowed := uint64(unix.LANDLOCK_ACCESS_FS_READ_FILE)
 	if info.IsDir() {
 		allowed |= unix.LANDLOCK_ACCESS_FS_READ_DIR
+		if p.Exec {
+			allowed |= unix.LANDLOCK_ACCESS_FS_EXECUTE
+		}
 		if p.Write {
 			allowed |= unix.LANDLOCK_ACCESS_FS_WRITE_FILE | unix.LANDLOCK_ACCESS_FS_MAKE_REG |
 				unix.LANDLOCK_ACCESS_FS_REMOVE_FILE | unix.LANDLOCK_ACCESS_FS_TRUNCATE

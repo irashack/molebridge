@@ -60,7 +60,8 @@ func stageConfine() {
 	if err != nil {
 		os.Exit(3)
 	}
-	paths := []Path{{Path: self, Exec: true}, {Path: os.Getenv("RO")}, {Path: os.Getenv("RW"), Write: true}}
+	// The test binary may be linked dynamically (go test with cgo).
+	paths := append(Libraries(), Path{Path: self, Exec: true}, Path{Path: os.Getenv("RO")}, Path{Path: os.Getenv("RW"), Write: true})
 	r, err := Thread(paths)
 	if err != nil {
 		os.Stdout.WriteString("thread: " + err.Error())

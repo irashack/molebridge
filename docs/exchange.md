@@ -123,7 +123,7 @@ it needs. Before its first request it confines itself and starts again:
 - **Landlock**, where the kernel has it (Linux 5.13 and later, with a
   seccomp policy that allows it; Docker's, Podman's and Kubernetes' default
   policies do on current releases). The child may read only
-  `state/applier/` (the published files), its own program, `EXCHANGE_CA_FILE`,
+  `state/applier/` (the published files), its own program (and the system libraries a dynamically linked build loads), `EXCHANGE_CA_FILE`,
   the system's TLS roots and the time zones. It may write only
   `state/panel/`, its request directory. From Linux 6.7 it can open no TCP
   connection of its own, from 6.12 it can't signal processes outside its

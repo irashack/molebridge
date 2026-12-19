@@ -15,6 +15,9 @@ type Report struct{ ABI int }
 
 func (Report) String() string { return "not confined" }
 
+// Libraries is empty: confinement is Linux only.
+func Libraries() []Path { return nil }
+
 var errLinux = errors.New("confinement is supported on Linux only")
 
 // Thread fails: confinement is Linux only.
