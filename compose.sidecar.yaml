@@ -123,7 +123,7 @@ services:
     # then verifies the peer, the handshake and egress. It runs no NetBird,
     # installs no routes or firewall rules and has no routing contract, so its
     # supervisor has nothing to clean up when it stops.
-    image: ghcr.io/irashack/molebridge-core:v0.14.8@sha256:9e1ef85b046744b3266355d579a125e2cd6f96cec7f5323c4d59b1dac6c4487e
+    image: ghcr.io/irashack/molebridge-core:v0.14.9@sha256:7a9c525f07b7cff4bb087eb086fad3b2afa2b979a7eef378ce730543b2bc09ef
     # Only for people who build from a checkout, with a local image name in
     # compose.override.yaml (CONTRIBUTING.md#building-the-image); the release
     # bundle has no Dockerfile and leaves this key out (tools/make-bundle.sh).
@@ -253,7 +253,7 @@ services:
   switchyard:
     # compose.yaml's panel, repeated here rather than extended: extending it
     # would make Compose resolve compose.yaml's overlay settings too.
-    image: ghcr.io/irashack/molebridge-core:v0.14.8@sha256:9e1ef85b046744b3266355d579a125e2cd6f96cec7f5323c4d59b1dac6c4487e
+    image: ghcr.io/irashack/molebridge-core:v0.14.9@sha256:7a9c525f07b7cff4bb087eb086fad3b2afa2b979a7eef378ce730543b2bc09ef
     command: ["panel"]
     container_name: "${COMPOSE_PROJECT_NAME:-molebridge-sidecar}-switchyard"
     restart: unless-stopped
