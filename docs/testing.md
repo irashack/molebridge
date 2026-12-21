@@ -52,6 +52,36 @@ container and tool names of those releases (`wireguard`, `netbird`, `applier`,
 `control-panel`, `tools/molebridge.py doctor`). They are the history of what was
 tested, not instructions; the current commands are in the other pages.
 
+## 0.14.10
+
+Released from `v0.14.10-rc.1` by the release automation. The acceptance policy (`tools/acceptance-policy.json`, version 33) is the one the candidate was attested against.
+
+### v0.14.10-rc.1, 2026-12-21: released
+
+The candidate `ghcr.io/irashack/molebridge:v0.14.10-rc.1`, index digest `sha256:32bfab86c588f0704d1ff5c1077421119434ed8b37277ec475b602b763ab72eb`, and `ghcr.io/irashack/molebridge-core:v0.14.10-rc.1`, index digest `sha256:dfb5965ade70b6c19f9f98fdf4f6dc8a60404c9c16e6a3c6f0f11b037abae3cc` (commit `f2902de`). Attested by [run 50833682274](https://github.com/irashack/molebridge/actions/runs/50833682274) and promoted as `v0.14.10`.
+
+### v0.14.10-rc.1: mb-accept on the owner's exits
+Candidate commit `f2902de0f35b5ac3c80593d51b33e36fbe47dca8`: `ghcr.io/irashack/molebridge:v0.14.10-rc.1@sha256:32bfab86c588f0704d1ff5c1077421119434ed8b37277ec475b602b763ab72eb`, `ghcr.io/irashack/molebridge-core:v0.14.10-rc.1@sha256:dfb5965ade70b6c19f9f98fdf4f6dc8a60404c9c16e6a3c6f0f11b037abae3cc`; policy 33.
+
+- Upgrade from 0.14.9, Kubernetes: every owner exit ok on v0.14.9, moved by the canary keys alone, ok on the candidate with 0 restarts: mullvad-exit (mullvad, native, verified), pia-exit (pia, native, verified), nordvpn-exit (nordvpn, native, verified), gluetun-exit (nordvpn, gluetun, verified), molebridge-sidecar (nordvpn, sidecar, verified), vela-web (pia, native-sidecar, verified)
+- tunnel-loss: mullvad-exit passed; pia-exit passed; nordvpn-exit passed; gluetun-exit passed
+- network-exchange-smoke: nordvpn-exit+mb-exchange-trial passed
+  - nordvpn-exit+mb-exchange-trial: exchange child: no capabilities, no new privileges, Landlock ABI 11: files limited to the allowed paths, no TCP of its own, no
+- proxy-live: mullvad-exit+proxy passed
+- proxy-live-pia: pia-exit+proxy passed
+- proxy-live-nordvpn: nordvpn-exit+proxy passed
+- proxy-live-native-sidecar: vela-web+proxy passed
+- ingress-guard-live: mullvad-exit passed; pia-exit passed; nordvpn-exit passed
+  - mullvad-exit: guard back in 3.7 s after its deletion; after the pod's deletion, guard listed at 42.4 s, first verified record at 44.7 s
+  - pia-exit: guard back in 2.0 s after its deletion; after the pod's deletion, guard listed at 39.7 s, first verified record at 40.8 s
+  - nordvpn-exit: guard back in 1.6 s after its deletion; after the pod's deletion, guard listed at 40.1 s, first verified record at 41.3 s
+- multi-provider-live (testbed guest, one exit with Mullvad, PIA and NordVPN): every direction verified at the provider tier (two through the panel's provider tab), a tunnel loss on each provider, 0 unsafe routing samples: nordvpn → mullvad (file) 6859 ms; mullvad → pia (panel) 9786 ms, PIA port in 71979 ms; pia → nordvpn (file) 5745 ms; nordvpn → pia (file) 6176 ms, PIA port in 67909 ms; pia → mullvad (file) 6243 ms; mullvad → nordvpn (panel) 5700 ms; loss on nordvpn: back 1691 ms, traffic 2944 ms, verified 6836 ms; nordvpn → mullvad (file) 6772 ms; loss on mullvad: back 1993 ms, traffic 3210 ms, verified 22098 ms; mullvad → pia (file) 7360 ms, PIA port in 68649 ms; loss on pia: back 1223 ms, traffic 6366 ms, verified 6467 ms; memory: current_avg_MB=45 anon_avg_MB=40 peak_MB=81
+- CI on the tag's commit: ci-namespace-drills, ci-system-rig, ci-upgrade-drill (CI passed, with System rig, Upgrade drill).
+
+Evidence:
+
+- homelab-ops services/molebridge-sidecar/acceptance (mb-accept), run 2026-12-21 15:01 UTC on the owner's exits
+
 ## 0.14.9
 
 Released from `v0.14.9-rc.1` by the release automation. The acceptance policy (`tools/acceptance-policy.json`, version 32) is the one the candidate was attested against.

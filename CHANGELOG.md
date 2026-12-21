@@ -6,7 +6,7 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
-## 0.14.10 — unreleased
+## 0.14.10 — 2026-12-21
 
 A security rebuild: no change to Molebridge's code or
 behaviour. Upgrade from 0.14.9 by moving to the new image; nothing else
