@@ -6,6 +6,15 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+## 0.14.10 — unreleased
+
+A security rebuild: no change to Molebridge's code or
+behaviour. Upgrade from 0.14.9 by moving to the new image; nothing else
+changes.
+
+**Security**:
+- The image takes Alpine's package updates when it is built: busybox 1.37.0-r35, busybox-binsh 1.37.0-r35, ssl_client 1.37.0-r35, busybox 1.37.0-r34, busybox-binsh 1.37.0-r34, ssl_client 1.37.0-r34, busybox 1.37.0-r33, busybox-binsh 1.37.0-r33, ssl_client 1.37.0-r33.
+
 ## 0.14.9 — 2026-12-19
 
 Upgrade from 0.14.8 by moving to the new image;
