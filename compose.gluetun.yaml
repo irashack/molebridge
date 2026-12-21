@@ -140,7 +140,7 @@ services:
     # stop it removes only NetBird's overlay interface, never gluetun's
     # tunnel. NET_ADMIN as with the native exit; the API key is full gluetun
     # administration, part of the same trusted base.
-    image: ghcr.io/irashack/molebridge:v0.14.9@sha256:b81293f8ddddb79d036ae2a1392c07a7624216fc2f1443ed28ce021a11fd3d96
+    image: ghcr.io/irashack/molebridge:v0.14.10@sha256:32bfab86c588f0704d1ff5c1077421119434ed8b37277ec475b602b763ab72eb
     # Only for people who build from a checkout, with a local image name in
     # compose.override.yaml (CONTRIBUTING.md#building-the-image); the release
     # bundle has no Dockerfile and leaves this key out (tools/make-bundle.sh).
