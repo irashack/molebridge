@@ -40,7 +40,7 @@ RUN set -eu; \
 # with the release's own flags (its .goreleaser.yaml `netbird` build), so the
 # Go modules it bundles can be moved past known vulnerabilities before NetBird
 # moves them itself. The source is the release tag's GitHub archive,
-#   https://github.com/netbirdio/netbird/archive/refs/tags/v0.85.0.tar.gz
+#   https://github.com/netbirdio/netbird/archive/refs/tags/v0.85.2.tar.gz
 # checked against the SHA-256 committed here. NETBIRD_GO_UPGRADES lists the
 # modules raised above the release's go.mod, each `module@version`: every one
 # must be below that version in the release (a stale entry fails the build) and
@@ -50,8 +50,8 @@ RUN set -eu; \
 # golang:1.27.5-alpine, the same image as stage 1.
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS netbird
 ARG TARGETARCH
-ARG NETBIRD_VERSION=0.85.0
-ARG NETBIRD_SOURCE_SHA256=3ba36721ce69ccba261ee0b977eb75e75536328dbfdf2d58c1cc8b1ecc7575f9
+ARG NETBIRD_VERSION=0.85.2
+ARG NETBIRD_SOURCE_SHA256=fb661f07545b665e54d50e1f970b3bafa2162f67c0e820f928117b9a28028ff6
 ARG NETBIRD_GO_UPGRADES="github.com/pion/dtls/v3@v3.1.14 github.com/klauspost/compress@v1.20.2 github.com/gopacket/gopacket@v1.7.2"
 WORKDIR /netbird
 RUN set -eu; \
