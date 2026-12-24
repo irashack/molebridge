@@ -12,7 +12,7 @@
 # Stage 1: the binary. The build runs on the builder's own architecture and
 # cross-compiles for the target, so the arm64 image needs no emulation.
 # golang:1.27.5-alpine, index digest read with `docker buildx imagetools inspect`.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG TARGETOS=linux
 ARG TARGETARCH
 # The release the binary reports (`molebridge version`, `status`, the first log
@@ -48,7 +48,7 @@ RUN set -eu; \
 # hash and the list together: `sh tools/bump-netbird.sh` does, and drops the
 # upgrades a new release already carries.
 # golang:1.27.5-alpine, the same image as stage 1.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS netbird
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS netbird
 ARG TARGETARCH
 ARG NETBIRD_VERSION=0.85.0
 ARG NETBIRD_SOURCE_SHA256=3ba36721ce69ccba261ee0b977eb75e75536328dbfdf2d58c1cc8b1ecc7575f9
@@ -92,7 +92,7 @@ RUN set -eu; \
 
 # Stage 3: molebridge-core. Alpine, the CA bundle and the binary. A NetBird
 # exit started from it refuses at once and names the image with NetBird.
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS core
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS core
 LABEL org.opencontainers.image.title="Molebridge core" \
       org.opencontainers.image.description="Molebridge without NetBird: the tunnel sidecars and the Switchyard panel" \
       org.opencontainers.image.source="https://github.com/irashack/molebridge" \
