@@ -961,12 +961,15 @@ on the exit service. This is experimental and has no live pass yet.
   A return tries the primary's last verified port first if still allowed.
   The exit also remembers the last verified backup's port. A new
   selection, a restart or a new outage after verification starts a new
-  round. After exhaustion the exit keeps checking the last port and
-  [failover](failover.md) can count server failures if enabled.
+  round. After trying all allowed choices, the exit goes back to the
+  last verified port if allowed, otherwise the first allowed one.
+  [Failover](failover.md) can then count server failures if enabled.
+  If the handshake still fails, another round can start after 15 minutes,
+  then 30 minutes, then every hour.
 
 With either setting, startup waits without a peer for the normal switch
-checks. Without a selection the exit looks up the config peer's key in
-the catalog. A missing or malformed `wireguard.port_ranges` or no allowed
+checks. Without a selection or a live peer the exit looks up the config
+peer's key in the catalog. A refused request leaves a live peer in place. A missing or malformed `wireguard.port_ranges` or no allowed
 choice holds admission until a fresh list allows the port. The exit stores
 these ranges as `port_ranges` in the relay snapshot. If a fixed port is
 no longer listed, choose another and recreate the exit.

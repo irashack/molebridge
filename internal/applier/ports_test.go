@@ -1,9 +1,10 @@
 package applier
 
 import (
-	"github.com/irashack/molebridge/internal/failover"
 	"strings"
 	"testing"
+
+	"github.com/irashack/molebridge/internal/failover"
 )
 
 func portRig(t *testing.T, mode string) *foRig {
@@ -71,19 +72,19 @@ func TestMullvadPortsBeforeFailover(t *testing.T) {
 				n++
 			}
 		}
-		if n != 1 {
+		if n != 1 && !(port == "51820" && n == 2) {
 			t.Fatal(port, n, r.k.mutations)
 		}
 	}
 }
 
-func TestMullvadPortsStopWithoutFailover(t *testing.T) {
+func TestMullvadPortsBackOffWithoutFailover(t *testing.T) {
 	r := portRig(t, "auto")
 	r.a.failover = failover.Config{}
 	r.a.catalog.Snapshot()["port_ranges"] = []any{[]any{123, 123}, []any{51820, 51820}}
 	r.breakKey(testKey, true)
-	r.run(1500)
-	if r.a.attempt.State != "unverified" || !strings.HasSuffix(r.k.endpoints[testKey], ":123") || len(r.k.mutations) != 4 {
+	r.run(700)
+	if r.a.attempt.State != "unverified" || !strings.HasSuffix(r.k.endpoints[testKey], ":51820") || len(r.k.mutations) != 6 {
 		t.Fatal(r.a.attempt.State, r.k.mutations)
 	}
 }
@@ -108,5 +109,72 @@ func TestMullvadPortSurvivesReturn(t *testing.T) {
 	r.run(400)
 	if len(r.k.mutations) != before {
 		t.Fatal("lost the port verified on return", r.k.mutations[before:])
+	}
+}
+
+func TestMullvadPortExhaustionRecovers(t *testing.T) {
+	for _, tc := range []string{"previous", "later round", "catalog change"} {
+		t.Run(tc, func(t *testing.T) {
+			r := portRig(t, "auto")
+			r.a.failover = failover.Config{}
+			r.run(90)
+			r.breakKey(testKey, true)
+			r.until(700, func(*Record) bool { return strings.HasSuffix(r.k.endpoints[testKey], ":123") })
+			if tc == "catalog change" {
+				r.a.catalog.Snapshot()["port_ranges"] = []any{[]any{51820, 51820}, []any{53, 53}}
+				r.run(200)
+				if r.a.attempt.State == "pending" || strings.HasSuffix(r.k.endpoints[testKey], ":123") {
+					t.Fatal("stuck after catalog change")
+				}
+				return
+			}
+			r.run(450)
+			if !strings.HasSuffix(r.k.endpoints[testKey], ":51820") {
+				t.Fatal("did not return to working port")
+			}
+			calls := len(r.k.reqs)
+			r.run(240)
+			for _, req := range r.k.reqs[calls:] {
+				if req.Method == "HEAD" {
+					t.Fatal("unnecessary uplink check in hold-down")
+				}
+			}
+			if tc == "previous" {
+				r.breakKey(testKey, false)
+				r.run(180)
+			} else {
+				r.k.afterReplacePeer = func() {
+					r.follow()
+					if strings.HasSuffix(r.k.endpoints[testKey], ":53") {
+						r.k.age = 1
+					}
+				}
+				r.run(1500)
+			}
+			if r.a.attempt.State != "idle" {
+				t.Fatal("did not recover", r.k.mutations)
+			}
+		})
+	}
+}
+
+func TestMullvadPortRefusedRequestKeepsPeer(t *testing.T) {
+	for _, mode := range []string{"auto", "51820"} {
+		r := portRig(t, mode)
+		r.a.configuredServer = ""
+		r.a.ports.seed = otherKey
+		r.k.keys = nil
+		r.run(120)
+		if len(r.k.keys) != 1 || r.k.keys[0] != otherKey {
+			t.Fatal("config peer missing on cold start")
+		}
+		desire(t, r.a, requestAt(testHost, nil))
+		r.run(120)
+		before := len(r.k.mutations)
+		desire(t, r.a, requestAt("xx-xxx-wg-999", map[string]any{"request_id": strings.Repeat("1", 32)}))
+		rec := r.run(240)
+		if status(rec) == "ok" || len(r.k.keys) != 1 || r.k.keys[0] != testKey || len(r.k.mutations) != before {
+			t.Errorf("%s: refused selection changed peer or verified", mode)
+		}
 	}
 }

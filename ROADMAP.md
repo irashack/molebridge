@@ -153,6 +153,15 @@ and a native sidecar on every candidate. Plain `http://` requests (for
 programs with `HTTP_PROXY` set) and several `PROXY_DNS` resolvers asked at
 once were added after 0.14.6; neither has run live yet.
 
+### Mullvad WireGuard ports
+
+Inspired by Unbraid and built in
+[#255](https://github.com/irashack/molebridge/pull/255). Native Mullvad
+exits and sidecars can [set a fixed port or try alternatives on one
+relay](docs/configuration.md#mullvad-wireguard-port). The system rig
+tested both modes on an overlay exit with fake relays. A live pass and
+a sidecar drill with port selection remain open.
+
 ### Automatic failover
 
 Built in 0.14.0, off by default: when the selected server keeps failing, a
@@ -181,11 +190,6 @@ Unbraid, an Android app that lets you choose an exit per app, inspired
 these ideas. Molebridge protects traffic it receives through the NetBird
 exit. Which traffic reaches it depends on the phone.
 
-- [Mullvad WireGuard ports](https://github.com/irashack/molebridge/issues/251).
-  When a network blocks UDP 51820, changing servers may leave you stuck.
-  Keep 51820 by default. Allow a fixed port or a short automatic retry
-  sequence on the same relay, using ports in Mullvad's relay list. Require
-  the usual admission and verification on each change.
 - [NordVPN backups](https://github.com/irashack/molebridge/issues/252).
   In city and country failover, spread exits across lightly loaded servers
   and keep the order stable through restarts during an episode.

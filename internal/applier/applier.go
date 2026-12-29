@@ -614,7 +614,7 @@ func (a *Applier) StartPeer() (string, PeerConfig, bool) {
 	if peerOf == nil || a.backend() != providers.BackendNative {
 		return "", PeerConfig{}, false
 	}
-	target := a.resolve(true)
+	target := a.resolve(context.Background(), true)
 	if target == nil || !a.onActive(target) || !a.catalog.Usable() {
 		return "", PeerConfig{}, false
 	}
@@ -1309,8 +1309,21 @@ func (a *Applier) scheduleRecheck() {
 // resolve is the effective target: SERVER, else the panel's accepted request,
 // else (gluetun) the server to restore, else nil; with failover, the backup
 // standing in for it. With peek, nothing is remembered (the Gatus push).
-func (a *Applier) resolve(peek bool) *Selection {
+func (a *Applier) resolve(ctx context.Context, peek bool) *Selection {
 	primary := a.resolvePrimary(peek)
+	if primary == nil && a.ports.seed != "" {
+		// Keep an existing restore through verification and failover. A missing
+		// or refused request must never displace a live peer with the config peer.
+		if a.primary != nil && a.primary.Source == "restore" {
+			primary = a.primary
+		} else if !peek {
+			if keys, err := a.peers(ctx); err == nil && len(keys) == 0 {
+				if name := a.DefaultServerFor([]string{a.ports.seed}); name != "" {
+					primary = &Selection{Server: name, Source: "restore"}
+				}
+			}
+		}
+	}
 	if !peek {
 		a.notePrimary(primary)
 	}
@@ -1345,11 +1358,6 @@ func (a *Applier) resolvePrimary(peek bool) *Selection {
 	}
 	if ok && !a.refused(request) {
 		return &Selection{Server: request.Server, Source: "panel", Request: &request, Provider: request.Provider}
-	}
-	if a.ports.seed != "" {
-		if name := a.DefaultServerFor([]string{a.ports.seed}); name != "" {
-			return &Selection{Server: name, Source: "restore"}
-		}
 	}
 	restore := a.hooks.RestoreTarget(a)
 	if restore != nil {
@@ -1501,7 +1509,7 @@ func (a *Applier) tick(ctx context.Context) (*Record, error) {
 	}
 	a.passMutated, a.passRepaired = false, false
 	a.noteRebuild()
-	a.target = a.resolve(false)
+	a.target = a.resolve(ctx, false)
 	a.ports.selectTarget(a.target)
 	// Inactive catalogues read for this pass leave memory at its end, all
 	// but the target provider's, which its gate reads on every pass.
@@ -2361,7 +2369,7 @@ func (a *Applier) verify(ctx context.Context, target *Selection) (*Record, error
 
 // assess is this applier's verdict on a record, against its own target.
 func (a *Applier) assess(result any) verdict.Verdict {
-	return verdict.Assess(a.exitConfig(), result, a.resolve(true).target(), a.wall())
+	return verdict.Assess(a.exitConfig(), result, a.resolve(context.Background(), true).target(), a.wall())
 }
 
 // pushGatus pushes the verdict, not the raw status. Never "applying": a
