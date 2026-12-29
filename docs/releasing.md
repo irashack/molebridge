@@ -334,8 +334,8 @@ the repository stands:
    [step 1](#1-prepare-main): the heading `## X.Y.Z — unreleased`, the policy's
    version and upgrade drill. Either makes a patch release, `X.Y.Z+1`:
    changes ship as patch releases, and the middle number moves only when a
-   person prepares a release by hand ([step 1](#1-prepare-main)), for a
-   milestone or a breaking change. It merges the pull request once
+   person or an agent session prepares a release by hand
+   ([step 1](#1-prepare-main)), for a milestone or a breaking change. It merges the pull request once
    CI passes, then tags `vX.Y.Z-rc.1` on `main` once CI passes there.
 2. **Ask for the live acceptance.** Once the candidate is published, it
    comments `Live acceptance requested: vX.Y.Z-rc.1` on
@@ -375,8 +375,24 @@ stranger's issue of that title counts for nothing), or any issue or pull
 request labeled `hold-release`, is open, it does nothing. Close the issue to let it go
 on. After a failed acceptance it tags the next candidate from `main` once
 `main` has moved on and CI passes. A `needs-attended` result waits for a later
-result on the same candidate. A Breaking release is prepared and tagged by a
-person; the automation then carries on from the live acceptance.
+result on the same candidate.
+
+### When the automation stops
+
+A person or an agent session takes over, and the stop decides what comes
+first:
+
+- **A Breaking change.** They prepare the release and tag its candidate by
+  hand. Before the tag, an agent of another provider than the one that wrote
+  them reviews the changelog and the upgrade steps. The automation then
+  carries on from the live acceptance.
+- **A failure.** Find the cause first, then fix it, or explain it on the
+  issue. Never tag the next candidate only to get past a failure.
+- **A `hold-release` label.** It stays until the reason it was set for is
+  settled. Whoever removes it says so on that issue or pull request.
+
+The live acceptance doesn't change: its result and its record are written
+only from a run that really happened.
 
 ## Superseding a candidate
 

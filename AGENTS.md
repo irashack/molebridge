@@ -10,8 +10,9 @@ release automation (`tools/auto-release.py`) cuts and promotes them on its own
 release or its tags by the same runbook when every check in it passes, and
 reports it afterwards. What Molebridge should do is settled before the code is
 written, not at the release. Keep the automation's stops: a Breaking change, a
-failure or a `hold-release` label hands the release to a person. A `v*-rc.N` tag
-builds, signs and publishes a candidate image, and a `vX.Y.Z` tag promotes the
+failure or a `hold-release` label hands the release to a person or an agent
+session, who follows "When the automation stops" in `docs/releasing.md`. A
+`v*-rc.N` tag builds, signs and publishes a candidate image, and a `vX.Y.Z` tag promotes the
 candidate that live acceptance attested (`.github/workflows/release.yml`). `v*`
 tags cannot be moved or deleted and published releases are immutable, so a bad
 candidate is superseded by the next `-rc.N`, never re-tagged.
