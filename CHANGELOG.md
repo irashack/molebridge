@@ -6,6 +6,12 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+- Native single-provider Mullvad exits and sidecars can set
+  [`MULLVAD_PORT`](docs/configuration.md#mullvad-wireguard-port) to a
+  fixed port or `auto`. The default is unchanged. Additive fields are
+  `port_ranges` in the relay snapshot and `checks.peer.port` in schema 2
+  status and `/api/status`. Older readers can ignore them.
+
 ## 0.14.10 — 2026-12-21
 
 A security rebuild: no change to Molebridge's code or

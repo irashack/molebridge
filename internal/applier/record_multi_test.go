@@ -92,7 +92,7 @@ func TestAMultiProviderRecordNamesItsProviders(t *testing.T) {
 				if v := verdict.Assess(exit, rec, verdict.TargetFor(exit, rec, decodedRequest(t, request)), time.Now()); v.State != "ok" {
 					t.Fatalf("multi-provider reader: %+v", v)
 				}
-				if v := verdict.Assess(exit, rec, m.a.resolve(true).target(), time.Now()); v.State != "ok" {
+				if v := verdict.Assess(exit, rec, m.a.resolve(t.Context(), true).target(), time.Now()); v.State != "ok" {
 					t.Fatalf("the applier's own target: %+v", v)
 				}
 				for _, id := range []string{from, to} {
@@ -123,7 +123,7 @@ func TestARecordBeforeTheChangeDisagreesWithTheTarget(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 	t.Logf("%s %v", v.Label, v.Reasons)
-	if v := verdict.Assess(exit, r, m.a.resolve(true).target(), time.Now()); v.State == "ok" {
+	if v := verdict.Assess(exit, r, m.a.resolve(t.Context(), true).target(), time.Now()); v.State == "ok" {
 		t.Fatalf("the applier's own target: %+v", v)
 	}
 }
@@ -154,7 +154,7 @@ func TestAConfiguredMultiProviderRecord(t *testing.T) {
 	if v := verdict.Assess(exit, rec, verdict.TargetFor(exit, rec, nil), time.Now()); v.State != "ok" || v.ConfiguredServer != "nordvpn/"+nordUS {
 		t.Fatalf("%+v", v)
 	}
-	if v := verdict.Assess(exit, rec, m.a.resolve(true).target(), time.Now()); v.State != "ok" {
+	if v := verdict.Assess(exit, rec, m.a.resolve(t.Context(), true).target(), time.Now()); v.State != "ok" {
 		t.Fatalf("the applier's own target: %+v", v)
 	}
 }

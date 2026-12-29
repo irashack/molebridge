@@ -85,6 +85,9 @@ func ParseMullvadResponse(data any) (*Entries, error) {
 		return nil, errors.New("missing wireguard relays")
 	}
 	entries := NewEntries()
+	if ranges, ok := wireguard["port_ranges"].([]any); ok && validRanges(ranges) {
+		entries.portRanges = ranges
+	}
 	for _, raw := range relays {
 		relay, ok := asObject(raw)
 		if !ok || relay["active"] != true {
@@ -148,4 +151,41 @@ func MullvadDetails(info *Relay) string {
 		parts = append(parts, "RAM-only")
 	}
 	return strings.Join(parts, " · ")
+}
+
+// Treat the whole list as unavailable if even one interval is malformed.
+// Old snapshots have no ranges and still work with the default setting.
+func validRanges(ranges []any) bool {
+	if len(ranges) == 0 || len(ranges) > 128 {
+		return false
+	}
+	for _, item := range ranges {
+		pair, ok := item.([]any)
+		if !ok || len(pair) != 2 {
+			return false
+		}
+		lo, l := validate.IsInt(pair[0])
+		hi, h := validate.IsInt(pair[1])
+		if !l || !h || lo < 1 || hi > 65535 || lo > hi {
+			return false
+		}
+	}
+	return true
+}
+
+// MullvadAllows checks an untrusted snapshot's inclusive UDP port ranges.
+func MullvadAllows(snapshot map[string]any, port int) bool {
+	ranges, _ := snapshot["port_ranges"].([]any)
+	if !validRanges(ranges) {
+		return false
+	}
+	for _, item := range ranges {
+		pair := item.([]any)
+		lo, _ := validate.IsInt(pair[0])
+		hi, _ := validate.IsInt(pair[1])
+		if int64(port) >= lo && int64(port) <= hi {
+			return true
+		}
+	}
+	return false
 }

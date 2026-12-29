@@ -210,7 +210,8 @@ type Config struct {
 	Gatus Gatus
 	// Failover is the automatic failover settings (FAILOVER*); the zero
 	// value is off.
-	Failover failover.Config
+	Failover             failover.Config
+	MullvadPort, SeedKey string
 	// FailoverTrace, when set, gets a line for each pass the failover
 	// policy observes and for each failed egress check's byte counts (the
 	// drill binary logs them); nil in production.
