@@ -957,7 +957,9 @@ on the exit service. This is experimental and has no live pass yet.
 - **A decimal port** such as `53` fixes the destination port. Use 1 through
   65535 without leading zeros. `check-config` checks the format offline.
 - **`auto`** tries 51820, 53 and 123 in order, skipping ports outside
-  Mullvad's published ranges. A port that verifies stays in use. A new
+  Mullvad's published ranges. A port that verifies stays in use.
+  A return tries the primary's last verified port first if still allowed.
+  The exit also remembers the last verified backup's port. A new
   selection, a restart or a new outage after verification starts a new
   round. After exhaustion the exit keeps checking the last port and
   [failover](failover.md) can count server failures if enabled.

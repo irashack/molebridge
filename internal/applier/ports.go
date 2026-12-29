@@ -12,21 +12,45 @@ import (
 // Each new selection starts with the first allowed port. A verified port
 // stays selected, and starts a new bounded round if it later stops working.
 type portChoice struct {
-	mode, seed, key string
-	current         int
-	tried           map[int]bool
+	mode, seed, key         string
+	server                  string
+	primaryPort, backupPort int
+	backup                  string
+	current                 int
+	tried                   map[int]bool
 }
 
 func (p *portChoice) selectTarget(target *Selection) {
 	if p.mode == "" {
 		return
 	}
-	key := ""
-	if target != nil {
-		key = target.Key()
+	if target == nil {
+		*p = portChoice{mode: p.mode, seed: p.seed}
+		return
 	}
-	if key != p.key {
-		p.key, p.current, p.tried = key, 0, nil
+	// A return has source failover until the primary verifies. Losing
+	// that suffix doesn't change the operator's selection or the relay.
+	primary := target.primary()
+	if key := primary.Key(); key != p.key {
+		*p = portChoice{mode: p.mode, seed: p.seed, key: key}
+	}
+	if target.Server != p.server {
+		p.server, p.current, p.tried = target.Server, 0, nil
+		switch p.server {
+		case primary.Server:
+			p.current = p.primaryPort
+		case p.backup:
+			p.current = p.backupPort
+		}
+	}
+}
+
+func (p *portChoice) verified(target *Selection, port int) {
+	p.current, p.tried = port, nil
+	if target.Server == target.primary().Server {
+		p.primaryPort = port
+	} else {
+		p.backup, p.backupPort = target.Server, port
 	}
 }
 
@@ -95,8 +119,7 @@ func (a *Applier) tryPort(ctx context.Context, r *Record) (*Record, bool, error)
 	}
 	outcome, reason := classify(at.State, at.Target, f, a.passMutated, a.passRepaired)
 	if outcome == failover.Verified {
-		a.ports.current = a.selectedPort()
-		a.ports.tried = nil
+		a.ports.verified(a.target, a.selectedPort())
 	}
 	if outcome != failover.Eligible {
 		return r, false, nil
@@ -122,7 +145,7 @@ func (a *Applier) tryPort(ctx context.Context, r *Record) (*Record, bool, error)
 	a.ports.current = next
 	record, err := a.runPipeline(ctx, a.target, "retry", false, false)
 	if err == nil && a.attempt.State == "idle" {
-		a.ports.tried = nil
+		a.ports.verified(a.target, a.selectedPort())
 		return record, false, nil
 	}
 	return record, true, err

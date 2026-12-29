@@ -87,3 +87,26 @@ func TestMullvadPortsStopWithoutFailover(t *testing.T) {
 		t.Fatal(r.a.attempt.State, r.k.mutations)
 	}
 }
+
+func TestMullvadPortSurvivesReturn(t *testing.T) {
+	r := portRig(t, "auto")
+	r.run(90)
+	r.breakKey(testKey, true)
+	r.until(1200, func(rec *Record) bool { return failoverOf(rec)["phase"] == "on-backup" })
+	// Only port 53 answers on the primary when it comes back.
+	r.k.afterReplacePeer = func() {
+		r.follow()
+		if strings.HasSuffix(r.k.endpoints[testKey], ":53") {
+			r.k.age = 1
+		}
+	}
+	r.until(1800, func(rec *Record) bool { return onServer(testHost)(rec) && r.a.fo.Phase == "" })
+	if !strings.HasSuffix(r.k.endpoints[testKey], ":53") {
+		t.Fatal(r.k.mutations)
+	}
+	before := len(r.k.mutations)
+	r.run(400)
+	if len(r.k.mutations) != before {
+		t.Fatal("lost the port verified on return", r.k.mutations[before:])
+	}
+}
