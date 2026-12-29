@@ -25,7 +25,8 @@ func ByLoad(list []Candidate, loads map[string]int, draw func(int) int) {
 		n++
 	}
 	if n == 1 {
-		if draw(4) == 0 {
+		// Limit the runner-up's share to its reported spare capacity.
+		if draw(100) < min(25, 100-load(list[1])) {
 			list[0], list[1] = list[1], list[0]
 		}
 		return

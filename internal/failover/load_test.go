@@ -16,11 +16,24 @@ func TestLoadOrder(t *testing.T) {
 		}
 	}
 	loads["near"] = 50
-	for draw := range 4 {
+	for draw := range 100 {
 		list := slices.Clone(names)
 		ByLoad(list, loads, func(int) int { return draw })
-		if (draw == 0) != (list[0].Server == "near") || list[2].Server != "busy" {
+		if (draw < 25) != (list[0].Server == "near") || list[2].Server != "busy" {
 			t.Fatal(draw, list)
+		}
+	}
+	for _, busy := range []int{75, 80, 99, 100} {
+		count := 0
+		for draw := range 100 {
+			pair := []Candidate{names[0], names[2]}
+			ByLoad(pair, map[string]int{"light": 5, "busy": busy}, func(int) int { return draw })
+			if pair[0].Server == "busy" {
+				count++
+			}
+		}
+		if count != 100-busy {
+			t.Errorf("load %d, selected %d times", busy, count)
 		}
 	}
 	list := slices.Clone(names)

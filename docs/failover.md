@@ -79,19 +79,20 @@ these: failover is a property of the exit, like `SERVER`.
 - **`servers`** uses exactly the servers you name, in your order. It is the
   only mode that works for a server never verified on this exit.
 
-In the two location modes the backups are the servers the list gives for
-that city or country, in name order starting after the selected server's
-name, so the choice is the same on every pass and after a restart. If the
-selected PIA region offers port forwarding, only regions that offer it are
-backups. The selected server itself and servers already tried in this
-episode are never backups.
+In either location mode, the exit skips the selected server and any
+server already tried in this episode. Mullvad and PIA use name order,
+starting after the selected server's name and wrapping around. If the
+selected PIA region offers port forwarding, only regions that offer it
+are backups.
 
 **NordVPN** uses name order as a starting point. In either location mode,
 when the catalog is at most six hours old and at least two eligible servers
 report load, the exit sorts by load, with unknown values last. It picks
 randomly among servers within ten percentage points of the lowest load.
-If only one qualifies, the runner-up gets one in four starts on average.
-This spreads exits across servers even when they chose the same primary.
+If only one qualifies, the runner-up's chance of going first is 25%
+or its reported spare capacity, whichever is smaller. For example, at
+99% load it has a 1% chance. This spreads exits across servers while
+favoring those with room to spare.
 
 The exit saves the first three names in `failover.json` when it moves.
 A restart or a new load report keeps that order for the episode. The exit
