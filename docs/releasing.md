@@ -4,9 +4,10 @@ This is the maintainer's runbook for a release: a candidate tag, the live
 acceptance, the attestation of that acceptance, the promotion and the Compose
 pins afterwards. The workflows that do the work are
 `.github/workflows/release.yml` and `.github/workflows/acceptance.yml`; this
-page says what you run and in which order. Only the owner creates release
-tags ([AGENTS.md](../AGENTS.md)), or the release automation does
-([automatic releases](#automatic-releases)).
+page says what you run and in which order. Release tags come from the release
+automation ([automatic releases](#automatic-releases)), the owner, or an agent
+session of the maintainer's that followed this page
+([AGENTS.md](../AGENTS.md)). None of them waits for a separate go-ahead.
 
 Two rules hold throughout. A `v*` tag can't be moved or deleted, and a
 published release is immutable. So a candidate that fails is never re-tagged:

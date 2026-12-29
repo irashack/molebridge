@@ -4,15 +4,17 @@ Read `README.md`, `docs/architecture.md` and the layout in `CONTRIBUTING.md`
 first. Molebridge is MIT-licensed; the bundled font keeps its own license, and the
 logo is all rights reserved (`docs/assets/brand/NOTICE.md`): a new logo file
 goes in that notice's list.
-Create releases or tags only when the owner asks, or through the release
-automation (`tools/auto-release.py`), which the owner set up to cut and
-promote releases on its own (docs/releasing.md, "Automatic releases"). Keep
-its stops: a Breaking change, a failure or a `hold-release` label hands the
-release to a person. A `v*-rc.N` tag builds,
-signs and publishes a candidate image, and a `vX.Y.Z` tag promotes the
-candidate that live acceptance attested (`.github/workflows/release.yml`).
-`v*` tags cannot be moved or deleted and published releases are immutable, so
-a bad candidate is superseded by the next `-rc.N`, never re-tagged.
+Releases need no go-ahead from the owner (their decision, 2026-12-29): the
+release automation (`tools/auto-release.py`) cuts and promotes them on its own
+(docs/releasing.md, "Automatic releases"), and an agent session may create a
+release or its tags by the same runbook when every check in it passes, and
+reports it afterwards. What Molebridge should do is settled before the code is
+written, not at the release. Keep the automation's stops: a Breaking change, a
+failure or a `hold-release` label hands the release to a person. A `v*-rc.N` tag
+builds, signs and publishes a candidate image, and a `vX.Y.Z` tag promotes the
+candidate that live acceptance attested (`.github/workflows/release.yml`). `v*`
+tags cannot be moved or deleted and published releases are immutable, so a bad
+candidate is superseded by the next `-rc.N`, never re-tagged.
 The steps are in `docs/releasing.md`.
 The Compose files in the source pin the latest release by tag and digest,
 so a checkout runs a published image; after a release, update them to it

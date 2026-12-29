@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a Molebridge release - the order of the steps in docs/releasing.md with the command for each (prepare main, candidate tag, live acceptance, attestation, promotion, the record and Compose pins afterwards) and the points that cannot be undone. Use when the owner asks for a release or a candidate, or to check whether main is ready for one.
+description: Cut a Molebridge release - the order of the steps in docs/releasing.md with the command for each (prepare main, candidate tag, live acceptance, attestation, promotion, the record and Compose pins afterwards) and the points that cannot be undone. Use to cut a release or a candidate by hand, or to check whether main is ready for one.
 ---
 
 # Releasing Molebridge
@@ -8,9 +8,10 @@ description: Cut a Molebridge release - the order of the steps in docs/releasing
 `docs/releasing.md` is the runbook and stays authoritative; this is the short path through it.
 Read the runbook's step when a command here surprises you.
 
-Tags are the owner's call: create a `v*` tag only when the owner asked for this release
-(AGENTS.md). A `v*` tag cannot be moved or deleted and a published release is immutable, so
-nothing below is retried in place: a failed candidate is superseded by the next `-rc.N`.
+A release needs no go-ahead from the owner: tag when every check below passes, and report it
+afterwards (AGENTS.md). Look first whether the automation is already preparing this version. A
+`v*` tag cannot be moved or deleted and a published release is immutable, so nothing below is
+retried in place: a failed candidate is superseded by the next `-rc.N`.
 
 Set these once (the examples in the runbook use 0.10.0):
 
