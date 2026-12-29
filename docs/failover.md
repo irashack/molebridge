@@ -86,6 +86,11 @@ selected PIA region offers port forwarding, only regions that offer it are
 backups. The selected server itself and servers already tried in this
 episode are never backups.
 
+With [automatic Mullvad ports](configuration.md#mullvad-wireguard-port),
+the exit tries the remaining ports on the same server before counting
+handshake failures. A dead uplink holds those retries and the count.
+This can extend the wait on the primary, a backup or a return.
+
 ## When it moves
 
 The exit counts only failures that belong to the server:

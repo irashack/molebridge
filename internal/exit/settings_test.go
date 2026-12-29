@@ -429,3 +429,15 @@ func TestExitMTUOverridesTheConfig(t *testing.T) {
 		t.Fatalf("1160: %v %v", err, s)
 	}
 }
+
+func TestMullvadPortSetting(t *testing.T) {
+	for _, port := range []string{"", "auto", "53", "65535", "0", "65536", "-1", "053", "53 ", "AUTO"} {
+		f := newFixture(t)
+		f.env["MULLVAD_PORT"] = port
+		s, err := f.load()
+		want := port == "" || port == "auto" || port == "53" || port == "65535"
+		if (err == nil) != want || want && s.MullvadPort != port {
+			t.Errorf("port %q: %v", port, err)
+		}
+	}
+}

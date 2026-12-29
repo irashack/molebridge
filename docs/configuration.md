@@ -945,6 +945,38 @@ answers 421 until you add it to `PANEL_PUBLIC_HOSTS`. An alert on a
 switched-off or failing exit could be `molebridge_exit_state{state="ok"} == 0`
 held for a few minutes, since a switch passes through `applying`.
 
+## Mullvad WireGuard port
+
+Forwarded traffic stays in the tunnel or fails during a port change.
+On a native single-provider Mullvad exit or sidecar, set `MULLVAD_PORT`
+in `.env` and recreate the exit. Older Compose files need the setting
+on the exit service. This is experimental and has no live pass yet.
+
+- **Empty** keeps the existing behavior. The tunnel can start with its
+  config peer and server switches use UDP 51820.
+- **A decimal port** such as `53` fixes the destination port. Use 1 through
+  65535 without leading zeros. `check-config` checks the format offline.
+- **`auto`** tries 51820, 53 and 123 in order, skipping ports outside
+  Mullvad's published ranges. A port that verifies stays in use. A new
+  selection, a restart or a new outage after verification starts a new
+  round. After exhaustion the exit keeps checking the last port and
+  [failover](failover.md) can count server failures if enabled.
+
+With either setting, startup waits without a peer for the normal switch
+checks. Without a selection the exit looks up the config peer's key in
+the catalog. A missing or malformed `wireguard.port_ranges` or no allowed
+choice holds admission until a fresh list allows the port. The exit stores
+these ranges as `port_ranges` in the relay snapshot. If a fixed port is
+no longer listed, choose another and recreate the exit.
+
+In automatic mode a missing or stale handshake can change the port only
+when the host can reach the catalog service and the 90-second guard since
+the last change has passed. A change discards the old handshake and needs
+fresh verification. See the observed UDP port under **Tunnel peer** in
+Switchyard Diagnostics, in `molebridge status` and in the status record's
+optional `checks.peer.port`. This is unrelated to port forwarding.
+PIA uses the registration's port and NordVPN uses 51820.
+
 ## Automatic failover
 Experimental and off by default. What it does, and what has and hasn't been
 tested, is in [failover](failover.md). It works on native exits only. The exit

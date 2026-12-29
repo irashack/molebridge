@@ -7,6 +7,7 @@
 package providers
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -232,4 +233,28 @@ func FuzzParseMullvadCatalog(f *testing.F) {
 			return true
 		})
 	})
+}
+
+func TestMullvadPortRanges(t *testing.T) {
+	payload := mullvadPayload(t, nil).(map[string]any)
+	wg := payload["wireguard"].(map[string]any)
+	wg["port_ranges"] = []any{[]any{53, 53}, []any{4000, 33433}, []any{33565, 51820}}
+	dir := t.TempDir()
+	c := NewRelayCatalog(dir, "mullvad", false, nil)
+	ok, err := c.Refresh(func() ([]byte, error) { return json.Marshal(payload) })
+	if !ok || err != nil {
+		t.Fatal(err, c.Failure)
+	}
+	snapshot := NewRelayCatalog(dir, "mullvad", false, nil).Snapshot
+	for n, want := range map[int]bool{53: true, 54: false, 4000: true, 33433: true, 33434: false, 33565: true, 51820: true, 51821: false} {
+		if MullvadAllows(snapshot, n) != want {
+			t.Error(n)
+		}
+	}
+	for _, bad := range []any{nil, []any{}, []any{53}, []any{53, 52}, []any{0, 54}, []any{53, 65536}, []any{"53", 53}, []any{53.0, 53}} {
+		snapshot["port_ranges"] = []any{[]any{53, 53}, bad}
+		if MullvadAllows(snapshot, 53) {
+			t.Error(bad)
+		}
+	}
 }

@@ -250,7 +250,11 @@ func (c *RelayCatalog) RecordFailure(message string) error {
 func (c *RelayCatalog) Refresh(fetch func() ([]byte, error)) (bool, error) {
 	entries, err := c.fetchEntries(fetch)
 	if err == nil {
-		err = c.Publish(entries, nil)
+		var extra validate.Obj
+		if entries.portRanges != nil {
+			extra = validate.Members("port_ranges", entries.portRanges)
+		}
+		err = c.Publish(entries, extra)
 	}
 	c.Failure = err
 	if err != nil {

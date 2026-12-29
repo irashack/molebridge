@@ -91,7 +91,8 @@ type Settings struct {
 	Server string
 	// Failover is FAILOVER, FAILOVER_SERVERS, FAILOVER_AFTER and
 	// FAILOVER_RETURN (docs/design/failover.md); off by default.
-	Failover failover.Config
+	Failover    failover.Config
+	MullvadPort string
 	// Conf is the native backend's validated tunnel config; nil on a
 	// multi-provider exit, which has Confs.
 	Conf *tunnelconf.Conf
@@ -363,6 +364,15 @@ func LoadSettings(env map[string]string, o LoadOptions) (*Settings, error) {
 			// and is built for single-provider exits only.
 			return nil, refuse("FAILOVER is for single-provider exits; a multi-provider exit (PROVIDERS) has none")
 		}
+	}
+	if port := get("MULLVAD_PORT"); port != "" {
+		if provider != "mullvad" || !s.NativeTunnel() || s.MultiProvider() {
+			return nil, refuse("MULLVAD_PORT requires a native single-provider Mullvad exit")
+		}
+		if n, e := strconv.ParseUint(port, 10, 16); port != "auto" && (e != nil || n == 0 || strconv.FormatUint(n, 10) != port) {
+			return nil, refuse("MULLVAD_PORT must be auto or a decimal port from 1 to 65535")
+		}
+		s.MullvadPort = port
 	}
 	if s.Failover, err = loadFailover(get, provider, s.Server, s.NativeTunnel()); err != nil {
 		return nil, err

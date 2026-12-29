@@ -178,6 +178,7 @@ type Applier struct {
 	// passRepaired say what this pass did; foRestore lets the switch back
 	// to a verified backup skip the reapply guard; foUplinkDown keeps the
 	// uplink line to one per change.
+	ports             portChoice
 	failover          failover.Config
 	fo, foSaved       failover.State
 	foKey, foSavedKey string
@@ -273,6 +274,7 @@ func New(cfg Config) (*Applier, error) {
 		a.attempt.Provider = ""
 	}
 	a.location = a.loadLocation()
+	a.ports = portChoice{mode: cfg.MullvadPort, seed: cfg.SeedKey}
 	a.failover = cfg.Failover
 	if trace := cfg.FailoverTrace; trace != nil {
 		a.foNote = trace
@@ -566,16 +568,25 @@ func (a *Applier) handshakeAge(ctx context.Context, key string) (*int, error) {
 }
 
 // DefaultApplyRelay points the tunnel at an approved relay (Mullvad's way: the
-// other peers go, the relay's own key is updated in place). A failed removal
+// other peers go, the relay's own key is normally updated in place).
+// With port selection, discard even the same peer's handshake. A failed removal
 // aborts before any new peer is added.
 func (a *Applier) DefaultApplyRelay(ctx context.Context, relay *providers.Relay, keys []string) error {
 	var remove []string
 	for _, key := range keys {
-		if key != relay.PublicKey {
+		if key != relay.PublicKey || a.ports.mode != "" {
 			remove = append(remove, key)
 		}
 	}
-	return a.sys.ReplacePeer(ctx, remove, relayPeer(relay))
+	peer := relayPeer(relay)
+	if a.ports.mode != "" {
+		port := a.selectedPort()
+		if port == 0 {
+			return errors.New("no admitted Mullvad port")
+		}
+		peer.Endpoint = fmt.Sprintf("%s:%d", relay.IPv4AddrIn, port)
+	}
+	return a.sys.ReplacePeer(ctx, remove, peer)
 }
 
 // relayPeer is the peer a Mullvad relay is reached by.
@@ -596,6 +607,9 @@ func relayPeer(relay *providers.Relay) PeerConfig {
 // first pass verifies the server as it would any live one. Call it before the
 // pipeline's loop runs.
 func (a *Applier) StartPeer() (string, PeerConfig, bool) {
+	if a.ports.mode != "" {
+		return "", PeerConfig{}, false
+	}
 	peerOf := map[string]func(*providers.Relay) PeerConfig{"mullvad": relayPeer, "nordvpn": nordPeer}[a.hooks.ID()]
 	if peerOf == nil || a.backend() != providers.BackendNative {
 		return "", PeerConfig{}, false
@@ -907,6 +921,14 @@ func (a *Applier) measure(ctx context.Context, applying bool) *Finding {
 	}
 	f.Server = server
 	peer := validate.Members("state", "fail", "at", at, "server", orNull(server))
+	portOK := true
+	if len(keys) == 1 && a.hooks.ID() == "mullvad" && a.backend() == providers.BackendNative {
+		port := a.endpointPort(ctx, keys[0])
+		if port > 0 {
+			peer = peer.Set("port", port)
+		}
+		portOK = a.ports.mode == "" || (port > 0 && port == a.selectedPort())
+	}
 	switch {
 	case len(keys) == 0:
 		peer = peer.Set("reason", "no-peer")
@@ -916,7 +938,7 @@ func (a *Applier) measure(ctx context.Context, applying bool) *Finding {
 		peer = peer.Set("reason", "catalogue-stale")
 	case server == "":
 		peer = peer.Set("reason", "unidentified")
-	case target != "" && (server != target || elsewhere):
+	case !portOK || target != "" && (server != target || elsewhere):
 		peer = peer.Set("reason", "not-target")
 	default:
 		peer = peer.Set("state", "pass")
@@ -1037,6 +1059,8 @@ func (a *Applier) measure(ctx context.Context, applying bool) *Finding {
 		"egress_country", ptrOrNull(egress.EgressCountry), "egress_ips", shownIPs)
 	var failure string
 	switch {
+	case !portOK:
+		failure = "The WireGuard endpoint port does not match the selection."
 	case !fresh:
 		failure = "Tunnel handshake is missing or stale; check the account and connectivity."
 	case tier == "":
@@ -1316,6 +1340,11 @@ func (a *Applier) resolvePrimary(peek bool) *Selection {
 	if ok && !a.refused(request) {
 		return &Selection{Server: request.Server, Source: "panel", Request: &request, Provider: request.Provider}
 	}
+	if a.ports.seed != "" {
+		if name := a.DefaultServerFor([]string{a.ports.seed}); name != "" {
+			return &Selection{Server: name, Source: "restore"}
+		}
+	}
 	restore := a.hooks.RestoreTarget(a)
 	if restore != nil {
 		// Nothing asks for the retired server by name here, so its
@@ -1467,6 +1496,7 @@ func (a *Applier) tick(ctx context.Context) (*Record, error) {
 	a.passMutated, a.passRepaired = false, false
 	a.noteRebuild()
 	a.target = a.resolve(false)
+	a.ports.selectTarget(a.target)
 	// Inactive catalogues read for this pass leave memory at its end, all
 	// but the target provider's, which its gate reads on every pass.
 	defer func() {
@@ -1507,7 +1537,16 @@ func (a *Applier) tick(ctx context.Context) (*Record, error) {
 			return nil, err
 		}
 	}
-	a.observeFailover(ctx, result != nil)
+	held := false
+	if result != nil && a.ports.mode == "auto" {
+		result, held, err = a.tryPort(ctx, result)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if !held {
+		a.observeFailover(ctx, result != nil)
+	}
 	if result != nil {
 		if result, err = a.settleEpisode(result); err != nil {
 			return nil, err
@@ -1743,6 +1782,11 @@ func (a *Applier) admit(ctx context.Context, target *Selection) (*Record, error)
 	}
 	if live != "" {
 		a.unidentifiedSince = nil
+		if live == target.Server && a.ports.mode != "" && isRestState(at.State) && guard && len(keys) == 1 {
+			if port := a.endpointPort(ctx, keys[0]); port != 0 && port != a.selectedPort() {
+				return a.runPipeline(ctx, target, "reconverge", true, false)
+			}
+		}
 		if live != target.Server && isRestState(at.State) && guard {
 			return a.runPipeline(ctx, target, "reconverge", true, false)
 		}
@@ -2017,6 +2061,9 @@ func (a *Applier) gate(ctx context.Context, target *Selection) *gateResult {
 	if !catalog.Relays().Has(target.Server) {
 		return &gateResult{"rejected", Unlisted, "catalogue"}
 	}
+	if a.ports.mode != "" && a.selectedPort() == 0 {
+		return &gateResult{"pending", "Waiting for a Mullvad port allowed by the relay list.", ""}
+	}
 	if message := a.credentialsGate(a.providerOf(target)); message != "" {
 		return &gateResult{"pending", message, ""}
 	}
@@ -2083,7 +2130,7 @@ func (a *Applier) runPipeline(ctx context.Context, target *Selection, source str
 			f = a.measure(ctx, false)
 			a.measurement = f
 		}
-		if f.Server == target.Server && a.onActive(target) {
+		if f.Server == target.Server && a.onActive(target) && a.portMatches(f) {
 			if f.Status == "ok" {
 				at.Settle()
 				if err := a.saveAttempt(); err != nil {

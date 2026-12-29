@@ -18,6 +18,9 @@
     let text = Object.hasOwn(TEXT.check_state, state) ? TEXT.check_state[state] : TEXT.check_state.unknown;
     const checks = result.checks && typeof result.checks === 'object' ? result.checks : {};
     const check = checks[name] && typeof checks[name] === 'object' ? checks[name] : {};
+    if (name === 'peer' && Number.isInteger(check.port) && check.port > 0 && check.port <= 65535) {
+      text += ', UDP ' + String(check.port);
+    }
     if (name === 'handshake' && (state === 'pass' || state === 'fail') && Number.isInteger(check.age_s)) {
       text += TEXT.handshake_age.replace('{age}', String(check.age_s));
     }

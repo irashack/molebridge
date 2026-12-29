@@ -139,6 +139,13 @@ func TestRecordsMatchThePythonApplierByteForByte(t *testing.T) {
 			if strings.HasPrefix(got, `{"schema"`) && (a.exit.ExitIf == "" || !strings.Contains(got, member)) {
 				t.Errorf("%s: no %s member", name, member[2:])
 			}
+			// The two Mullvad switches now report the observed peer port.
+			if name == "mullvad_switch" || name == "mullvad_unverified" {
+				if !strings.Contains(got, `, "port": 51820`) {
+					t.Fatal("missing observed port")
+				}
+				got = strings.Replace(got, `, "port": 51820`, "", 1)
+			}
 			if got = strings.Replace(got, member, "", 1); got != normalized(want) {
 				t.Errorf("%s differs:\n go: %s\npy: %s", name, got, normalized(want))
 			}
