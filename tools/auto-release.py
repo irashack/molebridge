@@ -661,9 +661,10 @@ def step_candidate(w: World, rc: str, all_tags: list[str]) -> str:
         if not state(mark):
             n = file_issue(w, f"{BLOCKED}{rc} failed live acceptance",
                            f"The live acceptance of `{rc}` failed: {note['html_url']}. "
-                           "Either fix main and close this issue (the automation then tags "
-                           "the next candidate from main), or, if the test host was at fault, "
-                           "ask the homelab to run it again and close this issue.")
+                           "Find the cause first. Either fix main and close this issue (the "
+                           "automation then tags the next candidate from main), or, if the test "
+                           "host was at fault, explain that here, ask the homelab to run it "
+                           "again and close this issue.")
             if not w.dry:
                 save(mark, {"issue": n})
             return LONG
