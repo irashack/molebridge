@@ -1,0 +1,113 @@
+# CodeRabbit reviews pull requests here as a trial, for advice only: it never
+# approves, requests changes, reports a check, pushes commits, or opens pull
+# requests or issues.
+# Keys: https://docs.coderabbit.ai/reference/configuration
+language: en-US
+tone_instructions: >-
+  Be brief: at most three sentences per finding. State the defect, the input or
+  state that triggers it, and the fix. No praise, no restating the diff, no
+  style nits.
+early_access: false
+# This file is the whole configuration: nothing is merged in from the account.
+inheritance: false
+
+# Automatic test runs are a paid feature.
+verify:
+  auto_verify:
+    enabled: false
+
+reviews:
+  profile: quiet
+  auto_review:
+    enabled: true
+    drafts: false
+    ignore_usernames:
+      - "dependabot[bot]"
+
+  # No approvals and no requests for changes.
+  auto_approvals:
+    enabled: false
+  pre_merge_checks:
+    title:
+      mode: "off"
+    description:
+      mode: "off"
+    issue_assessment:
+      mode: "off"
+
+  # No check run and no commit status: tools/auto-release.py waits for every
+  # check run on a commit. A skipped review is still explained in its comment
+  # (review_status).
+  review_progress: false
+  commit_status: false
+  fail_commit_status: false
+  review_status: true
+
+  # No commits and no pull requests of its own.
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+
+  # Leave the pull request's description, labels and reviewers alone.
+  high_level_summary: false
+  suggested_labels: false
+  auto_apply_labels: false
+  suggested_reviewers: false
+  auto_assign_reviewers: false
+
+  # Keep the summary comment short.
+  collapse_walkthrough: true
+  changed_files_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  assess_linked_issues: false
+  related_issues: false
+  related_prs: false
+  in_progress_fortune: false
+  poem: false
+  enable_prompt_for_ai_agents: false
+  slop_detection:
+    enabled: false
+
+  # Vendored modules are upstream's code.
+  path_filters:
+    - "!vendor/**"
+
+chat:
+  art: false
+  # Reply only when mentioned.
+  auto_reply: false
+
+# Use this repository only, never another one of the account's.
+knowledge_base:
+  automatic_linking_mode: disabled
+  learnings:
+    scope: local
+  issues:
+    scope: local
+  pull_requests:
+    scope: local
+  jira:
+    usage: disabled
+  linear:
+    usage: disabled
+  mcp:
+    usage: disabled
+
+issue_enrichment:
+  auto_enrich:
+    enabled: false
+  planning:
+    enabled: false
+    auto_planning:
+      enabled: false
+  labeling:
+    auto_apply_labels: false
