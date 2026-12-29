@@ -175,6 +175,32 @@ gluetun exits are out of scope: gluetun owns their tunnel.
 
 ## Backlog
 
+### Routing ideas from Unbraid
+
+Unbraid, an Android app that lets you choose an exit per app, inspired
+these ideas. Molebridge protects traffic it receives through the NetBird
+exit. Which traffic reaches it depends on the phone.
+
+- [Mullvad WireGuard ports](https://github.com/irashack/molebridge/issues/251).
+  When a network blocks UDP 51820, changing servers may leave you stuck.
+  Keep 51820 by default. Allow a fixed port or a short automatic retry
+  sequence on the same relay, using ports in Mullvad's relay list. Require
+  the usual admission and verification on each change.
+- [NordVPN backups](https://github.com/irashack/molebridge/issues/252).
+  In city and country failover, spread exits across lightly loaded servers
+  and keep the order stable through restarts during an episode.
+- [Unbraid with a NetBird exit](https://github.com/irashack/molebridge/issues/253)
+  **(to be tested)**. Its NetBird support is experimental. Check selected
+  and excluded apps, DNS, IPv4, IPv6 and what happens when the tunnel or
+  exit goes down before publishing a guide.
+- **Mullvad Shadowsocks**, unscheduled. Where all WireGuard ports are
+  blocked, investigate carrying WireGuard packets through Shadowsocks.
+  First confirm Mullvad's supported endpoints and protocol, review the
+  implementation and license, and account for overhead in the tunnel MTU.
+  Isolate the transport so only encrypted tunnel traffic can use it.
+  Test startup, switches, recovery and transport loss with leak checks
+  and live acceptance before offering it.
+
 ### Post-quantum tunnels
 
 The tunnels are classical WireGuard today; only Molebridge's TLS is post-quantum
