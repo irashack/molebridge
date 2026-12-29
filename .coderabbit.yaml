@@ -1,6 +1,7 @@
 # CodeRabbit reviews pull requests here as a trial, for advice only: it never
 # approves, requests changes, reports a check, pushes commits, or opens pull
-# requests or issues.
+# requests or issues. How to ask for a review and treat its comments is in
+# AGENTS.md, "Pull request reviews by CodeRabbit".
 # Keys: https://docs.coderabbit.ai/reference/configuration
 language: en-US
 tone_instructions: >-
