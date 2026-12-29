@@ -6,6 +6,11 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+## 0.14.11 — unreleased
+
+Upgrade from 0.14.10 by moving to the new image. Existing settings keep
+their defaults.
+
 - NordVPN location-based [failover](docs/failover.md#which-mode) prefers
   lightly loaded backups. The optional `state.order` in `failover.json`
   keeps up to three preferences through a restart. Older versions ignore

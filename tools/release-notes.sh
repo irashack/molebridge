@@ -63,6 +63,23 @@ if [ "$kind" = candidate ]; then
 else
     echo "Molebridge $tag, promoted without rebuilding from candidate $build_tag, which passed live acceptance; see the README for what was tested."
 fi
+case "$build_tag" in
+    v0.14.11-rc.*)
+        cat <<'COVERAGE'
+
+**Routing changes and test coverage**
+
+Native Mullvad exits can set `MULLVAD_PORT` or try alternate ports automatically.
+NordVPN location failover favors lightly loaded backups and saves the order
+through restarts. Both features are experimental.
+
+The automated live suite does not test a Mullvad connection on another
+port, automatic recovery when UDP 51820 is blocked, or NordVPN's backup
+choice after a restart. CI tested the Mullvad cases with fake relays and
+kernel tunnels. A unit test checked NordVPN's saved order through a restart.
+COVERAGE
+        ;;
+esac
 cat <<EOM
 
 Source commit: \`$commit\`

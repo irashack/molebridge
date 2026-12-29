@@ -39,6 +39,15 @@ echo "$cand" | grep -qF "has not passed live acceptance" || fail "candidate warn
 [ "$(echo "$cand" | grep -cF "oci://ghcr.io/irashack/molebridge-core@$ci")" -eq 1 ] || fail "candidate core provenance step"
 pass "candidate notes carry the warning and no acceptance step"
 
+for kind in candidate release; do
+    tag=v0.14.11
+    if [ "$kind" = candidate ]; then tag=v0.14.11-rc.1; fi
+    text=$(sh "$notes" --kind "$kind" --tag "$tag" --build-tag v0.14.11-rc.1 --commit "$c" --digest "$i" --amd64 "$a" --arm64 "$b" $core)
+    echo "$text" | grep -qF "automated live suite does not test" || fail "missing coverage limits in $kind"
+done
+echo "$cand" | grep -qF "Routing changes" && fail "coverage note on another version"
+pass "0.14.11 coverage limits in both sets of notes"
+
 refuses() { desc=$1; shift; if sh "$notes" "$@" >/dev/null 2>&1; then fail "accepted $desc"; fi; pass "refuses $desc"; }
 refuses "a release without a build tag" --kind release --tag v0.8.0 --commit "$c" --digest "$i" --amd64 "$a" --arm64 "$b" $core
 refuses "a candidate with another build tag" --kind candidate --tag v0.8.0-rc.2 --build-tag v0.8.0-rc.1 --commit "$c" --digest "$i" --amd64 "$a" --arm64 "$b" $core
