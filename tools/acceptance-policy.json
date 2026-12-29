@@ -1,7 +1,7 @@
 {
-  "version": "33",
+  "version": "34",
   "platforms": ["kubernetes"],
   "providers": ["mullvad", "pia", "nordvpn"],
   "kinds": ["native", "gluetun", "sidecar", "native-sidecar"],
-  "drills": ["ci-namespace-drills", "ci-system-rig", "ci-upgrade-drill", "tunnel-loss", "upgrade-from-0.14.9", "network-exchange-smoke", "proxy-live", "proxy-live-pia", "proxy-live-nordvpn", "proxy-live-native-sidecar", "multi-provider-live", "ingress-guard-live"]
+  "drills": ["ci-namespace-drills", "ci-system-rig", "ci-upgrade-drill", "tunnel-loss", "upgrade-from-0.14.10", "network-exchange-smoke", "proxy-live", "proxy-live-pia", "proxy-live-nordvpn", "proxy-live-native-sidecar", "multi-provider-live", "ingress-guard-live"]
 }
