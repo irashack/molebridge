@@ -86,6 +86,19 @@ selected PIA region offers port forwarding, only regions that offer it are
 backups. The selected server itself and servers already tried in this
 episode are never backups.
 
+**NordVPN** uses name order as a starting point. In either location mode,
+when the catalog is at most six hours old and at least two eligible servers
+report load, the exit sorts by load, with unknown values last. It picks
+randomly among servers within ten percentage points of the lowest load.
+If only one qualifies, the runner-up gets one in four starts on average.
+This spreads exits across servers even when they chose the same primary.
+
+The exit saves the first three names in `failover.json` when it moves.
+A restart or a new load report keeps that order for the episode. The exit
+skips names that no longer qualify and fills gaps in name order. Older
+episodes without an order keep name order. A stale catalog still blocks
+switching. Explicit lists keep your order. This policy has no live pass yet.
+
 ## When it moves
 
 The exit counts only failures that belong to the server:

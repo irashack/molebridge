@@ -6,6 +6,11 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+- NordVPN location-based [failover](docs/failover.md#which-mode) prefers
+  lightly loaded backups. The optional `state.order` in `failover.json`
+  keeps up to three preferences through a restart. Older versions ignore
+  it. Explicit lists and the default (failover off) are unchanged.
+
 ## 0.14.10 — 2026-12-21
 
 A security rebuild: no change to Molebridge's code or
