@@ -252,8 +252,9 @@ type State struct {
 	LastVerified string // the backup that last verified
 	Since        string // wall-clock RFC 3339 of the first failover, for the record
 	Tried        []string
-	Phase        string  // "", "trying", "on-backup", "returning", "exhausted"
-	NextReturn   float64 // boot clock; 0 for none
+	Order        []string // optional frozen preferences, rechecked against eligible backups
+	Phase        string   // "", "trying", "on-backup", "returning", "exhausted"
+	NextReturn   float64  // boot clock; 0 for none
 	ReturnStep   int
 	HoldUntil    float64 // no new episode before this (boot clock)
 	BootID       string

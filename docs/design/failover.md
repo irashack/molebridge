@@ -150,6 +150,13 @@ started, keeps its state; see [the episode](#the-episode)):
 
 ## Which backups
 
+Update for NordVPN (#252). The location filters below still run first.
+The applier supplies a random draw for the first choice, then saves the
+first three names in the optional `state.order` array of `failover.json`.
+The [load policy](../failover.md#which-mode) uses one refresh interval
+as the age limit. Only the current eligible list grants admission. The
+ordered names can change priority, never membership.
+
 Candidates are computed from a fresh catalog only. Without one nothing is
 decided (the gates hold every change anyway), as in `moved.go`.
 

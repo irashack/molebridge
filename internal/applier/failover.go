@@ -5,15 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/irashack/molebridge/internal/failover"
 	"github.com/irashack/molebridge/internal/jsonfile"
 	"github.com/irashack/molebridge/internal/netx"
+	"github.com/irashack/molebridge/internal/providers"
 	"github.com/irashack/molebridge/internal/validate"
 )
 
@@ -114,6 +117,17 @@ func (a *Applier) parseFailoverState(o map[string]any) (failover.State, bool) {
 		}
 		s.Tried = append(s.Tried, text)
 	}
+	// A malformed preference must never erase the record of tried servers.
+	if order, ok := o["order"].([]any); ok && len(order) <= failover.MaxTries {
+		for _, v := range order {
+			name, ok := v.(string)
+			if !ok || !a.spec.ValidServerName(name) || name == s.Primary || slices.Contains(s.Order, name) {
+				s.Order = nil
+				break
+			}
+			s.Order = append(s.Order, name)
+		}
+	}
 	for _, good := range ok {
 		if !good {
 			return failover.State{}, false
@@ -135,6 +149,13 @@ func (a *Applier) failoverObject() validate.Obj {
 		"reason", s.Reason, "backup", orNull(s.Backup), "last_verified", orNull(s.LastVerified), "since", s.Since,
 		"tried", tried, "phase", s.Phase, "next_return", s.NextReturn, "return_step", s.ReturnStep,
 		"hold_until", s.HoldUntil, "boot_id", s.BootID)
+	if len(s.Order) > 0 {
+		order := make([]any, len(s.Order))
+		for i, name := range s.Order {
+			order[i] = name
+		}
+		state = state.Set("order", order)
+	}
 	return validate.Members("signature", failoverSignature(a.failover), "key", a.foKey, "state", state)
 }
 
@@ -313,7 +334,29 @@ func (a *Applier) failoverCandidates(primary string) []failover.Candidate {
 		relay, _ := relays.Get(name)
 		entries = append(entries, failover.Entry{Server: name, City: relay.City, Country: relay.Country, PortForward: relay.PortForward})
 	}
-	return failover.Candidates(a.failover, a.primaryLocation(primary), entries, a.fo.Tried)
+	eligible := failover.Candidates(a.failover, a.primaryLocation(primary), entries, a.fo.Tried)
+	if !a.rankNord() {
+		return eligible
+	}
+	if len(a.fo.Tried) > 0 {
+		// No new load decision mid-episode, even when reading an old file.
+		return failover.Prefer(eligible, a.fo.Order)
+	}
+	if validate.Recent(a.catalog.Snapshot()["fetched_at"], providers.RefreshIntervalS, a.wall()) {
+		loads := make(map[string]int, len(eligible))
+		for _, c := range eligible {
+			relay, _ := relays.Get(c.Server)
+			if relay.Load != nil {
+				loads[c.Server] = int(*relay.Load)
+			}
+		}
+		failover.ByLoad(eligible, loads, rand.IntN)
+	}
+	return eligible
+}
+
+func (a *Applier) rankNord() bool {
+	return a.hooks.ID() == "nordvpn" && (a.failover.Mode == failover.ModeSameCity || a.failover.Mode == failover.ModeSameCountry)
 }
 
 // observeFailover feeds this pass's outcome to the policy and acts on its
@@ -344,7 +387,16 @@ func (a *Applier) observeFailover(ctx context.Context, published bool) {
 	if a.foTrace != nil {
 		a.foTrace(a.attempt.State, o)
 	}
-	d := a.fo.Observe(a.failover, o, func() []failover.Candidate { return a.failoverCandidates(primary) })
+	var candidates []failover.Candidate
+	d := a.fo.Observe(a.failover, o, func() []failover.Candidate {
+		candidates = a.failoverCandidates(primary)
+		return candidates
+	})
+	if d.Action == failover.FailOver && len(a.fo.Tried) == 1 && a.rankNord() {
+		for _, c := range candidates[:min(len(candidates), failover.MaxTries)] {
+			a.fo.Order = append(a.fo.Order, c.Server)
+		}
+	}
 	a.foRestore = d.Action == failover.Restore
 	switch d.Action {
 	case failover.FailOver:

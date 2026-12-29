@@ -6,6 +6,10 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
 
 ## Unreleased
 
+- NordVPN location-based [failover](docs/failover.md#which-mode) prefers
+  lightly loaded backups. The optional `state.order` in `failover.json`
+  keeps up to three preferences through a restart. Older versions ignore
+  it. Explicit lists and the default (failover off) are unchanged.
 - Native single-provider Mullvad exits and sidecars can set
   [`MULLVAD_PORT`](docs/configuration.md#mullvad-wireguard-port) to a
   fixed port or `auto`. The default is unchanged. Additive fields are

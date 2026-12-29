@@ -170,6 +170,11 @@ you give, and comes back ([failover](docs/failover.md)). Its live drill on a
 real provider has not run. The rules and the choices that were the
 maintainer's to make are in [its design](docs/design/failover.md).
 
+[NordVPN location backups](https://github.com/irashack/molebridge/pull/256)
+now favor lightly loaded servers and keep the order through a restart.
+This idea came from Unbraid. The system rig exercised it on a fake
+NordVPN network. A live failover pass remains open.
+
 ### One exit for several providers
 
 Built, and experimental: one NetBird exit that carries Mullvad, PIA or
@@ -190,9 +195,6 @@ Unbraid, an Android app that lets you choose an exit per app, inspired
 these ideas. Molebridge protects traffic it receives through the NetBird
 exit. Which traffic reaches it depends on the phone.
 
-- [NordVPN backups](https://github.com/irashack/molebridge/issues/252).
-  In city and country failover, spread exits across lightly loaded servers
-  and keep the order stable through restarts during an episode.
 - [Unbraid with a NetBird exit](https://github.com/irashack/molebridge/issues/253)
   **(to be tested)**. Its NetBird support is experimental. Check selected
   and excluded apps, DNS, IPv4, IPv6 and what happens when the tunnel or
