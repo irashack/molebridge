@@ -13,7 +13,8 @@ is, and this does those steps in order:
              request (the changelog heading, the acceptance policy's version
              and upgrade drill), merge it on green CI, and tag vX.Y.Z-rc.1 on
              main once CI has passed on that commit. Both make a patch
-             release; a minor release is prepared by a person
+             release; a minor release is prepared by a person or an
+             agent session
   hand-off   ask for live acceptance on issue #45 with both images' digests;
              the homelab runs the canary and posts "Live acceptance result:
              <rc>" with fenced JSON (result, digests, coverage, evidence)
@@ -93,7 +94,7 @@ DIGEST = r"sha256:[0-9a-f]{64}"
 
 
 class Blocked(Exception):
-    """A stop that needs a person: the message becomes an issue."""
+    """A stop that needs a person or an agent session: the message becomes an issue."""
 
     def __init__(self, title: str, body: str):
         super().__init__(title)
@@ -103,7 +104,7 @@ class Blocked(Exception):
 # Outcomes of one step.
 DONE = "done"        # did something; look again at once
 SHORT = "short"      # a workflow or CI is running; look again in a minute
-LONG = "long"        # waiting on the homelab or a person; end this run
+LONG = "long"        # waiting on the homelab, a person or an agent session; end this run
 IDLE = "idle"        # nothing to do
 
 
@@ -590,12 +591,13 @@ def make_pr(w: World, branch: str, title: str, body: str, files: dict) -> str:
 def refuse_breaking(w: World):
     """The Breaking stop, checked again on the commit a candidate is tagged
     from: a Breaking item merged after the prep pull request still hands the
-    release to a person."""
+    release to a person or an agent session."""
     if has_breaking(unreleased((w.dir / "CHANGELOG.md").read_text())):
         raise Blocked(f"{BLOCKED}Breaking changes need an attended release",
                       "CHANGELOG.md's Unreleased section on main has a **Breaking** item, so "
-                      "the automation will not tag a candidate from it. A person prepares and "
-                      "tags this candidate (docs/releasing.md). Close this issue once its "
+                      "the automation will not tag a candidate from it. A person or an agent "
+                      "session prepares and tags this candidate, after the review in "
+                      "docs/releasing.md, \"When the automation stops\". Close this issue once its "
                       "candidate is tagged; the automation then carries on from the live "
                       "acceptance.")
 
@@ -659,9 +661,10 @@ def step_candidate(w: World, rc: str, all_tags: list[str]) -> str:
         if not state(mark):
             n = file_issue(w, f"{BLOCKED}{rc} failed live acceptance",
                            f"The live acceptance of `{rc}` failed: {note['html_url']}. "
-                           "Either fix main and close this issue (the automation then tags "
-                           "the next candidate from main), or, if the test host was at fault, "
-                           "ask the homelab to run it again and close this issue.")
+                           "Find the cause first. Either fix main and close this issue (the "
+                           "automation then tags the next candidate from main), or, if the test "
+                           "host was at fault, explain that here, ask the homelab to run it "
+                           "again and close this issue.")
             if not w.dry:
                 save(mark, {"issue": n})
             return LONG
@@ -756,13 +759,13 @@ def step_record(w: World, stable: str) -> str:
                       f"release.yml on `{tag}` ended {run['conclusion']}: {run['html_url']}.")
     acc = state(f"accepted-{stable}")
     if not acc:
-        raise Blocked(f"{BLOCKED}{tag} record needs a person",
+        raise Blocked(f"{BLOCKED}{tag} record needs a person or an agent session",
                       f"`{tag}` was not promoted by the automation, so it has no acceptance "
                       "result to record. Write the record by hand (docs/releasing.md, step 6).")
     note = w.api(f"repos/{REPO}/issues/comments/{acc['comment']}")
     result = parse_result(note["body"], acc["rc"])
     if not result or note["created_at"] != note["updated_at"]:
-        raise Blocked(f"{BLOCKED}{tag} record needs a person",
+        raise Blocked(f"{BLOCKED}{tag} record needs a person or an agent session",
                       f"The live acceptance result behind `{tag}` ({note['html_url']}) "
                       "was edited or no longer parses, so the automation "
                       "will not write it into docs/testing.md. Write the record by hand "
@@ -837,12 +840,13 @@ def step_prepare(w: World, stable: str) -> str:
             raise Blocked(f"{BLOCKED}Breaking changes need an attended release",
                           "CHANGELOG.md's Unreleased section has a **Breaking** item. The "
                           "upgrade drill needs config changes nobody can script ahead of time, "
-                          "so a person prepares and tags this candidate (docs/releasing.md). "
+                          "so a person or an agent session prepares and tags this candidate, after "
+                          "the review in docs/releasing.md, \"When the automation stops\". "
                           "Close this issue once its candidate is tagged; the automation then "
                           "carries on from the live acceptance.")
         # The owner (2026-11-20): changes ship as patch releases. The middle
-        # number moves only when a person prepares a release by hand, for a
-        # milestone or a breaking change.
+        # number moves only when a person or an agent session prepares a
+        # release by hand, for a milestone or a breaking change.
         new = f"{x}.{y}.{z + 1}"
     else:
         scan = [i for i in open_issues(w)

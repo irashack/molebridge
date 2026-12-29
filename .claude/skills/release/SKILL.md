@@ -13,6 +13,11 @@ afterwards (AGENTS.md). Look first whether the automation is already preparing t
 `v*` tag cannot be moved or deleted and a published release is immutable, so nothing below is
 retried in place: a failed candidate is superseded by the next `-rc.N`.
 
+When the automation stopped (a Breaking change, a failure, a `hold-release` label), first do what
+the runbook's "When the automation stops" asks: an agent of another provider reviews a Breaking
+release's changelog and upgrade steps before the tag, a failure's cause is found and fixed or
+explained on the issue, and a hold stays until its reason is settled.
+
 Set these once (the examples in the runbook use 0.10.0):
 
 ```sh
