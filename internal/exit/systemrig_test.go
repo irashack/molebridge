@@ -583,7 +583,7 @@ func (r *systemRig) catalogJSON() []byte {
 	}
 	catalog, err := json.Marshal(map[string]any{
 		"locations": locations,
-		"wireguard": map[string]any{"relays": relays},
+		"wireguard": map[string]any{"relays": relays, "port_ranges": [][]int{{53, 53}, {123, 123}, {51820, 51820}}},
 	})
 	if err != nil {
 		r.t.Fatal(err)
@@ -1111,4 +1111,47 @@ func jsonText(v any) string {
 	var b bytes.Buffer
 	_ = json.NewEncoder(&b).Encode(v)
 	return strings.TrimSpace(b.String())
+}
+
+// The second relay accepts only UDP 53. The first attempt in auto
+// must fail, and the same request must verify on that relay.
+func TestSystemRigMullvadPorts(t *testing.T) {
+	for _, mode := range []string{"53", "auto"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			r := newSystemRig(t)
+			a, b := r.relays[0], r.relays[1]
+			port := 53
+			if mode == "53" {
+				wgSet(t, a.ns, "wg0", wgtypes.Config{ListenPort: &port})
+			}
+			wgSet(t, b.ns, "wg0", wgtypes.Config{ListenPort: &port})
+			r.exitExtra = append(r.exitExtra, "MULLVAD_PORT="+mode, "FAILOVER=same-city")
+			p := r.bringUp()
+			r.clientVia(a, 30*time.Second)
+			stop := make(chan struct{})
+			samples := r.probeLoop(stop)
+			defer func() { close(stop); <-samples }()
+			id, _ := r.panelSwitch(b.host)
+			if mode == "auto" {
+				r.waitRunning(p, 120*time.Second, "a failed handshake on the default port", func() bool {
+					res := r.result()
+					checks, _ := res["checks"].(map[string]any)
+					peer, _ := checks["peer"].(map[string]any)
+					hs, _ := checks["handshake"].(map[string]any)
+					return res["request_id"] == id && peer["port"] == float64(51820) && hs["state"] == "fail" && res["status"] != "ok"
+				})
+			}
+			r.waitVerified(p, b, id, 300*time.Second)
+			r.waitPanelVerified(b, id, 30*time.Second)
+			_, body, _ := r.panelGet("/")
+			if !strings.Contains(string(body), "passed, UDP 53") || r.result()["failover"] != nil {
+				t.Fatal("wrong port or unexpected server failover")
+			}
+			r.clientVia(b, 30*time.Second)
+			if n := r.counted("leak"); n != 0 {
+				t.Fatalf("%d client packets on host path", n)
+			}
+		})
+	}
 }

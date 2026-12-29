@@ -579,6 +579,12 @@ type singleSource struct{ w *worker }
 func (s singleSource) Current() (string, *tunnelconf.Conf) {
 	w := s.w
 	conf := w.s.Conf
+	if w.s.MullvadPort != "" {
+		// No config peer before catalog admission, including on recovery.
+		c := *conf
+		c.Peer = nil
+		conf = &c
+	}
 	if w.rememberedPeerApplies() {
 		if peer := w.sys.lastPeer(); peer != nil {
 			c := *w.s.Conf

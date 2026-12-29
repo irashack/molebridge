@@ -381,7 +381,8 @@ func (a *Applier) observeFailover(ctx context.Context, published bool) {
 		Outcome: outcome, Reason: reason, Fresh: a.askedNow(a.primary),
 		Uplink: func() bool { return a.hooks.UplinkAnswers(ctx, a) },
 		ReturnReady: func() bool {
-			return a.catalog.Usable() && a.catalog.Relays().Has(primary) && a.hooks.ServerAnswers(ctx, a, primary)
+			return a.catalog.Usable() && a.catalog.Relays().Has(primary) && a.hooks.ServerAnswers(ctx, a, primary) &&
+				(a.ports.mode != "auto" || a.hooks.UplinkAnswers(ctx, a))
 		}}
 	if a.foTrace != nil {
 		a.foTrace(a.attempt.State, o)

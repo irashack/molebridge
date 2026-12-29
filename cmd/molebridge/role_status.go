@@ -88,6 +88,12 @@ func statusMain(args []string, env map[string]string, clock bootclock.Clock, wal
 	if v.ConfiguredServer != "" {
 		fmt.Fprintf(stdout, "configured server: %s\n", v.ConfiguredServer)
 	}
+	record, _ := result.(map[string]any)
+	checks, _ := record["checks"].(map[string]any)
+	peer, _ := checks["peer"].(map[string]any)
+	if port, ok := validate.IsInt(peer["port"]); ok && port > 0 && port <= 65535 {
+		fmt.Fprintf(stdout, "WireGuard port: UDP %d\n", port)
+	}
 	if line := activityLine(result); line != "" {
 		fmt.Fprintf(stdout, "routing activity: %s\n", line)
 	}

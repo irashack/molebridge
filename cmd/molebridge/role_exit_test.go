@@ -248,7 +248,7 @@ func TestStatusRoleReadsTheRecordAndTheLease(t *testing.T) {
 		`"checked_at": "2026-10-12T12:00:00Z", "server": null, "requested_server": null, "configured_server": null, "request_id": null, ` +
 		`"selection": {"source": "seed", "outcome": null, "attempt": 0, "target": null, "next_action": null, "next_action_at": null}, ` +
 		`"checks": {"routing": {"state": "fail", "at": "2026-10-12T12:00:00Z"}, "netbird": {"state": "fail", "at": "2026-10-12T12:00:00Z"}, ` +
-		`"owner_record": {"state": "fail", "at": "2026-10-12T12:00:00Z"}, "peer": {"state": "unknown"}, "handshake": {"state": "unknown"}, ` +
+		`"owner_record": {"state": "fail", "at": "2026-10-12T12:00:00Z"}, "peer": {"state": "unknown", "port": 53}, "handshake": {"state": "unknown"}, ` +
 		`"egress": {"state": "unknown"}, "traffic_protection": {"state": "fail", "at": "2026-10-12T12:00:00Z", "from": "routing"}, "app_attachment": {"state": "n/a"}}, ` +
 		`"egress_ip": null, "egress_ips": {}, "egress_city": null, "egress_country": null, ` +
 		`"routing_activity": {"repairs": 2, "last_repair_at": "2026-10-12T11:58:00Z", "events": 40, "relevant_events": 12, "events_lost": 1, "periodic_passes": 30}}`
@@ -268,6 +268,7 @@ func TestStatusRoleReadsTheRecordAndTheLease(t *testing.T) {
 	out := stdout.String()
 	for _, want := range []string{
 		"state: failed (failed)",
+		"WireGuard port: UDP 53",
 		"reasons: routing-failed, netbird-failed, owner_record-failed, traffic_protection-failed",
 		"message: exit owner stopped responding",
 		"lease: held, 14 s to expiry",

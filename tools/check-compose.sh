@@ -544,7 +544,7 @@ check_init() {
       def unmulti: if $multi == "" then . else
         # A multi-provider exit refuses failover and the network exchange,
         # so init leaves out the settings the single-provider exit passes.
-        .exit |= (del(.environment.PROVIDERS, .environment.FAILOVER, .environment.FAILOVER_SERVERS,
+        .exit |= (del(.environment.PROVIDERS, .environment.MULLVAD_PORT, .environment.FAILOVER, .environment.FAILOVER_SERVERS,
           .environment.FAILOVER_AFTER, .environment.FAILOVER_RETURN, .environment.EXCHANGE_URL,
           .environment.EXCHANGE_EXIT_ID) | .volumes |= map(select(.target | startswith("/config/wg_confs") | not))) |
         if has("switchyard") then .switchyard |= del(.environment.PROVIDERS) else . end end;

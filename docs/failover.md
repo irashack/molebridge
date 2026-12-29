@@ -100,6 +100,11 @@ skips names that no longer qualify and fills gaps in name order. Older
 episodes without an order keep name order. A stale catalog still blocks
 switching. Explicit lists keep your order. This policy has no live pass yet.
 
+With [automatic Mullvad ports](configuration.md#mullvad-wireguard-port),
+the exit tries the remaining ports on the same server before counting
+handshake failures. A dead uplink holds those retries and the count.
+This can extend the wait on the primary, a backup or a return.
+
 ## When it moves
 
 The exit counts only failures that belong to the server:

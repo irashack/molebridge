@@ -10,6 +10,11 @@ record is in [docs/testing.md](docs/testing.md). Upgrade by following
   lightly loaded backups. The optional `state.order` in `failover.json`
   keeps up to three preferences through a restart. Older versions ignore
   it. Explicit lists and the default (failover off) are unchanged.
+- Native single-provider Mullvad exits and sidecars can set
+  [`MULLVAD_PORT`](docs/configuration.md#mullvad-wireguard-port) to a
+  fixed port or `auto`. The default is unchanged. Additive fields are
+  `port_ranges` in the relay snapshot and `checks.peer.port` in schema 2
+  status and `/api/status`. Older readers can ignore them.
 
 ## 0.14.10 — 2026-12-21
 

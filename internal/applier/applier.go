@@ -178,6 +178,7 @@ type Applier struct {
 	// passRepaired say what this pass did; foRestore lets the switch back
 	// to a verified backup skip the reapply guard; foUplinkDown keeps the
 	// uplink line to one per change.
+	ports             portChoice
 	failover          failover.Config
 	fo, foSaved       failover.State
 	foKey, foSavedKey string
@@ -273,6 +274,7 @@ func New(cfg Config) (*Applier, error) {
 		a.attempt.Provider = ""
 	}
 	a.location = a.loadLocation()
+	a.ports = portChoice{mode: cfg.MullvadPort, seed: cfg.SeedKey}
 	a.failover = cfg.Failover
 	if trace := cfg.FailoverTrace; trace != nil {
 		a.foNote = trace
@@ -566,16 +568,25 @@ func (a *Applier) handshakeAge(ctx context.Context, key string) (*int, error) {
 }
 
 // DefaultApplyRelay points the tunnel at an approved relay (Mullvad's way: the
-// other peers go, the relay's own key is updated in place). A failed removal
+// other peers go, the relay's own key is normally updated in place).
+// With port selection, discard even the same peer's handshake. A failed removal
 // aborts before any new peer is added.
 func (a *Applier) DefaultApplyRelay(ctx context.Context, relay *providers.Relay, keys []string) error {
 	var remove []string
 	for _, key := range keys {
-		if key != relay.PublicKey {
+		if key != relay.PublicKey || a.ports.mode != "" {
 			remove = append(remove, key)
 		}
 	}
-	return a.sys.ReplacePeer(ctx, remove, relayPeer(relay))
+	peer := relayPeer(relay)
+	if a.ports.mode != "" {
+		port := a.selectedPort()
+		if port == 0 {
+			return errors.New("no admitted Mullvad port")
+		}
+		peer.Endpoint = fmt.Sprintf("%s:%d", relay.IPv4AddrIn, port)
+	}
+	return a.sys.ReplacePeer(ctx, remove, peer)
 }
 
 // relayPeer is the peer a Mullvad relay is reached by.
@@ -596,11 +607,14 @@ func relayPeer(relay *providers.Relay) PeerConfig {
 // first pass verifies the server as it would any live one. Call it before the
 // pipeline's loop runs.
 func (a *Applier) StartPeer() (string, PeerConfig, bool) {
+	if a.ports.mode != "" {
+		return "", PeerConfig{}, false
+	}
 	peerOf := map[string]func(*providers.Relay) PeerConfig{"mullvad": relayPeer, "nordvpn": nordPeer}[a.hooks.ID()]
 	if peerOf == nil || a.backend() != providers.BackendNative {
 		return "", PeerConfig{}, false
 	}
-	target := a.resolve(true)
+	target := a.resolve(context.Background(), true)
 	if target == nil || !a.onActive(target) || !a.catalog.Usable() {
 		return "", PeerConfig{}, false
 	}
@@ -907,6 +921,14 @@ func (a *Applier) measure(ctx context.Context, applying bool) *Finding {
 	}
 	f.Server = server
 	peer := validate.Members("state", "fail", "at", at, "server", orNull(server))
+	portOK := true
+	if len(keys) == 1 && a.hooks.ID() == "mullvad" && a.backend() == providers.BackendNative {
+		port := a.endpointPort(ctx, keys[0])
+		if port > 0 {
+			peer = peer.Set("port", port)
+		}
+		portOK = a.ports.mode == "" || (port > 0 && port == a.selectedPort())
+	}
 	switch {
 	case len(keys) == 0:
 		peer = peer.Set("reason", "no-peer")
@@ -916,7 +938,7 @@ func (a *Applier) measure(ctx context.Context, applying bool) *Finding {
 		peer = peer.Set("reason", "catalogue-stale")
 	case server == "":
 		peer = peer.Set("reason", "unidentified")
-	case target != "" && (server != target || elsewhere):
+	case !portOK || target != "" && (server != target || elsewhere):
 		peer = peer.Set("reason", "not-target")
 	default:
 		peer = peer.Set("state", "pass")
@@ -962,6 +984,12 @@ func (a *Applier) measure(ctx context.Context, applying bool) *Finding {
 		before, watched = a.transferOf(ctx, keys[0])
 	}
 	egress, silent, err := a.checkedEgress(ctx, server, age, applying)
+	if portOK && a.ports.mode != "" && (a.selectedPort() == 0 || a.endpointPort(ctx, keys[0]) != a.selectedPort()) {
+		// A long egress check can outlive the admitted endpoint.
+		f.Checks = f.Checks.Set("peer", peer.Set("state", "fail").Set("reason", "not-target"))
+		f.Message = "The WireGuard endpoint changed during verification."
+		return f
+	}
 	if err != nil {
 		reason := "unanswered"
 		if silent {
@@ -1037,6 +1065,8 @@ func (a *Applier) measure(ctx context.Context, applying bool) *Finding {
 		"egress_country", ptrOrNull(egress.EgressCountry), "egress_ips", shownIPs)
 	var failure string
 	switch {
+	case !portOK:
+		failure = "The WireGuard endpoint port does not match the selection."
 	case !fresh:
 		failure = "Tunnel handshake is missing or stale; check the account and connectivity."
 	case tier == "":
@@ -1279,8 +1309,21 @@ func (a *Applier) scheduleRecheck() {
 // resolve is the effective target: SERVER, else the panel's accepted request,
 // else (gluetun) the server to restore, else nil; with failover, the backup
 // standing in for it. With peek, nothing is remembered (the Gatus push).
-func (a *Applier) resolve(peek bool) *Selection {
+func (a *Applier) resolve(ctx context.Context, peek bool) *Selection {
 	primary := a.resolvePrimary(peek)
+	if primary == nil && a.ports.seed != "" {
+		// Keep an existing restore through verification and failover. A missing
+		// or refused request must never displace a live peer with the config peer.
+		if a.primary != nil && a.primary.Source == "restore" {
+			primary = a.primary
+		} else if !peek {
+			if keys, err := a.peers(ctx); err == nil && len(keys) == 0 {
+				if name := a.DefaultServerFor([]string{a.ports.seed}); name != "" {
+					primary = &Selection{Server: name, Source: "restore"}
+				}
+			}
+		}
+	}
 	if !peek {
 		a.notePrimary(primary)
 	}
@@ -1466,7 +1509,8 @@ func (a *Applier) tick(ctx context.Context) (*Record, error) {
 	}
 	a.passMutated, a.passRepaired = false, false
 	a.noteRebuild()
-	a.target = a.resolve(false)
+	a.target = a.resolve(ctx, false)
+	a.ports.selectTarget(a.target)
 	// Inactive catalogues read for this pass leave memory at its end, all
 	// but the target provider's, which its gate reads on every pass.
 	defer func() {
@@ -1507,7 +1551,16 @@ func (a *Applier) tick(ctx context.Context) (*Record, error) {
 			return nil, err
 		}
 	}
-	a.observeFailover(ctx, result != nil)
+	held := false
+	if result != nil && a.ports.mode == "auto" {
+		result, held, err = a.tryPort(ctx, result)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if !held {
+		a.observeFailover(ctx, result != nil)
+	}
 	if result != nil {
 		if result, err = a.settleEpisode(result); err != nil {
 			return nil, err
@@ -1743,6 +1796,11 @@ func (a *Applier) admit(ctx context.Context, target *Selection) (*Record, error)
 	}
 	if live != "" {
 		a.unidentifiedSince = nil
+		if live == target.Server && a.ports.mode != "" && isRestState(at.State) && guard && len(keys) == 1 {
+			if port := a.endpointPort(ctx, keys[0]); port != 0 && port != a.selectedPort() {
+				return a.runPipeline(ctx, target, "reconverge", true, false)
+			}
+		}
 		if live != target.Server && isRestState(at.State) && guard {
 			return a.runPipeline(ctx, target, "reconverge", true, false)
 		}
@@ -2017,6 +2075,9 @@ func (a *Applier) gate(ctx context.Context, target *Selection) *gateResult {
 	if !catalog.Relays().Has(target.Server) {
 		return &gateResult{"rejected", Unlisted, "catalogue"}
 	}
+	if a.ports.mode != "" && a.selectedPort() == 0 {
+		return &gateResult{"pending", "Waiting for a Mullvad port allowed by the relay list.", ""}
+	}
 	if message := a.credentialsGate(a.providerOf(target)); message != "" {
 		return &gateResult{"pending", message, ""}
 	}
@@ -2083,7 +2144,7 @@ func (a *Applier) runPipeline(ctx context.Context, target *Selection, source str
 			f = a.measure(ctx, false)
 			a.measurement = f
 		}
-		if f.Server == target.Server && a.onActive(target) {
+		if f.Server == target.Server && a.onActive(target) && a.portMatches(f) {
 			if f.Status == "ok" {
 				at.Settle()
 				if err := a.saveAttempt(); err != nil {
@@ -2308,7 +2369,7 @@ func (a *Applier) verify(ctx context.Context, target *Selection) (*Record, error
 
 // assess is this applier's verdict on a record, against its own target.
 func (a *Applier) assess(result any) verdict.Verdict {
-	return verdict.Assess(a.exitConfig(), result, a.resolve(true).target(), a.wall())
+	return verdict.Assess(a.exitConfig(), result, a.resolve(context.Background(), true).target(), a.wall())
 }
 
 // pushGatus pushes the verdict, not the raw status. Never "applying": a

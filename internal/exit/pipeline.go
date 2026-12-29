@@ -2,6 +2,7 @@ package exit
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"net/netip"
 	"time"
@@ -105,6 +106,12 @@ func newPipeline(e pipelineEnv) (Pipeline, error) {
 		Publish:    func(r *applier.Record) error { return e.Publish(r) },
 		OwnerCheck: e.OwnerCheck, Log: e.Log, RoutingActivity: e.RoutingActivity,
 		Gatus: applier.Gatus{URL: s.Env["GATUS_URL"], Token: s.Env["GATUS_TOKEN"], Endpoint: orDefault(s.Env["GATUS_ENDPOINT"], "molebridge")},
+	}
+	if s.MullvadPort != "" {
+		cfg.MullvadPort = s.MullvadPort
+		if s.Conf != nil && s.Conf.Peer != nil {
+			cfg.SeedKey = base64.StdEncoding.EncodeToString(s.Conf.Peer.PublicKey[:])
+		}
 	}
 	drillFailover(s.Env, &cfg)
 	drillProviders(s.Env, e.Log, append([]applier.Provider{prov}, set...)...)

@@ -153,6 +153,15 @@ and a native sidecar on every candidate. Plain `http://` requests (for
 programs with `HTTP_PROXY` set) and several `PROXY_DNS` resolvers asked at
 once were added after 0.14.6; neither has run live yet.
 
+### Mullvad WireGuard ports
+
+Inspired by Unbraid and built in
+[#255](https://github.com/irashack/molebridge/pull/255). Native Mullvad
+exits and sidecars can [set a fixed port or try alternatives on one
+relay](docs/configuration.md#mullvad-wireguard-port). The system rig
+tested both modes on an overlay exit with fake relays. A live pass and
+a sidecar drill with port selection remain open.
+
 ### Automatic failover
 
 Built in 0.14.0, off by default: when the selected server keeps failing, a
@@ -160,6 +169,11 @@ native exit moves to a backup in the same city, the same country or a list
 you give, and comes back ([failover](docs/failover.md)). Its live drill on a
 real provider has not run. The rules and the choices that were the
 maintainer's to make are in [its design](docs/design/failover.md).
+
+[NordVPN location backups](https://github.com/irashack/molebridge/pull/256)
+now favor lightly loaded servers and keep the order through a restart.
+This idea came from Unbraid. The system rig exercised it on a fake
+NordVPN network. A live failover pass remains open.
 
 ### One exit for several providers
 
@@ -174,6 +188,24 @@ drill (`multi-provider-live`).
 gluetun exits are out of scope: gluetun owns their tunnel.
 
 ## Backlog
+
+### Routing ideas from Unbraid
+
+Unbraid, an Android app that lets you choose an exit per app, inspired
+these ideas. Molebridge protects traffic it receives through the NetBird
+exit. Which traffic reaches it depends on the phone.
+
+- [Unbraid with a NetBird exit](https://github.com/irashack/molebridge/issues/253)
+  **(to be tested)**. Its NetBird support is experimental. Check selected
+  and excluded apps, DNS, IPv4, IPv6 and what happens when the tunnel or
+  exit goes down before publishing a guide.
+- **Mullvad Shadowsocks**, unscheduled. Where all WireGuard ports are
+  blocked, investigate carrying WireGuard packets through Shadowsocks.
+  First confirm Mullvad's supported endpoints and protocol, review the
+  implementation and license, and account for overhead in the tunnel MTU.
+  Isolate the transport so only encrypted tunnel traffic can use it.
+  Test startup, switches, recovery and transport loss with leak checks
+  and live acceptance before offering it.
 
 ### Post-quantum tunnels
 

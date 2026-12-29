@@ -227,8 +227,9 @@ func (r *Relay) Copy() *Relay {
 // Entries is a catalogue: entries by name in the order they were added, like a
 // Python dict. The zero value and nil are empty.
 type Entries struct {
-	order []string
-	index map[string]*Relay
+	portRanges []any // Mullvad metadata published alongside the relay map
+	order      []string
+	index      map[string]*Relay
 }
 
 // NewEntries returns an empty catalogue.

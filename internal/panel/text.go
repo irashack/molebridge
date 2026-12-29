@@ -163,6 +163,11 @@ func checkText(name, state string, result map[string]any, by map[string]string) 
 	}
 	checks, _ := result["checks"].(map[string]any)
 	check, _ := checks[name].(map[string]any)
+	if name == "peer" {
+		if port, ok := validate.IsInt(check["port"]); ok && port > 0 && port <= 65535 {
+			out += ", UDP " + strconv.FormatInt(port, 10)
+		}
+	}
 	if name == "handshake" && (state == "pass" || state == "fail") {
 		if age, ok := validate.IsInt(check["age_s"]); ok {
 			out += strings.ReplaceAll(text.HandshakeAge, "{age}", strconv.FormatInt(age, 10))
