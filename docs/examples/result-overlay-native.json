@@ -36,7 +36,8 @@
     "peer": {
       "state": "pass",
       "at": "2026-10-10T18:00:00Z",
-      "server": "se-sto-wg-001"
+      "server": "se-sto-wg-001",
+      "port": 51820
     },
     "handshake": {
       "state": "pass",

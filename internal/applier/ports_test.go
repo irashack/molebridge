@@ -76,3 +76,14 @@ func TestMullvadPortsBeforeFailover(t *testing.T) {
 		}
 	}
 }
+
+func TestMullvadPortsStopWithoutFailover(t *testing.T) {
+	r := portRig(t, "auto")
+	r.a.failover = failover.Config{}
+	r.a.catalog.Snapshot()["port_ranges"] = []any{[]any{123, 123}, []any{51820, 51820}}
+	r.breakKey(testKey, true)
+	r.run(1500)
+	if r.a.attempt.State != "unverified" || !strings.HasSuffix(r.k.endpoints[testKey], ":123") || len(r.k.mutations) != 4 {
+		t.Fatal(r.a.attempt.State, r.k.mutations)
+	}
+}

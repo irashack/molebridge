@@ -984,6 +984,12 @@ func (a *Applier) measure(ctx context.Context, applying bool) *Finding {
 		before, watched = a.transferOf(ctx, keys[0])
 	}
 	egress, silent, err := a.checkedEgress(ctx, server, age, applying)
+	if portOK && a.ports.mode != "" && (a.selectedPort() == 0 || a.endpointPort(ctx, keys[0]) != a.selectedPort()) {
+		// A long egress check can outlive the admitted endpoint.
+		f.Checks = f.Checks.Set("peer", peer.Set("state", "fail").Set("reason", "not-target"))
+		f.Message = "The WireGuard endpoint changed during verification."
+		return f
+	}
 	if err != nil {
 		reason := "unanswered"
 		if silent {

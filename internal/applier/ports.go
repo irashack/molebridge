@@ -82,11 +82,20 @@ func (a *Applier) portMatches(f *Finding) bool {
 // for handshake evidence, even on a backup's first verification.
 func (a *Applier) tryPort(ctx context.Context, r *Record) (*Record, bool, error) {
 	at, f := a.attempt, a.measurement
-	if a.target == nil || at.TargetKey != a.target.Key() || f == nil || f.Server != a.target.Server || !a.portMatches(f) {
+	if a.target == nil || f == nil {
+		return r, false, nil
+	}
+	// A reapply guard can hold the next failover target while a periodic
+	// check still inspects the old one. Don't charge it to the new target.
+	if at.TargetKey != a.target.Key() {
+		return r, true, nil
+	}
+	if f.Server != a.target.Server || !a.portMatches(f) {
 		return r, false, nil
 	}
 	outcome, reason := classify(at.State, at.Target, f, a.passMutated, a.passRepaired)
 	if outcome == failover.Verified {
+		a.ports.current = a.selectedPort()
 		a.ports.tried = nil
 	}
 	if outcome != failover.Eligible {
